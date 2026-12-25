@@ -316,3 +316,22 @@ html.overlay-open { overflow: hidden; }
   #search-dialog #search-input { border-bottom-color: CanvasText; }
   #search-dialog #search-results a:focus-visible { outline-color: Highlight; }
 }
+
+#search-dialog .search-snippet {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+#search-dialog mark {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  #search-dialog .search-snippet { grid-column: 1 / -1; font-size: 13px; }
+  #search-dialog .search-result-arrow { grid-row: 1; }
+  #search-dialog #search-results p { grid-column: 1 / -1; }
+  #search-dialog #search-results p:empty { display: none; }
+}

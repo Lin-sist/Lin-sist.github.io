@@ -17,3 +17,15 @@
 @media(max-width:700px){.case-nav{top:68px}}
 @media(max-width:420px){.work-intro h1{font-size:36px}.work-title-break{display:block}.work-intro>p:last-child{font-size:13px}.stage-heading{padding:12px;font-size:8px}.phone-composition{gap:10px;padding:24px 10px 16px}.composition-phone{width:29%}.stage-bottom{font-size:10px;padding:10px 12px 15px}.stage-bottom>span{display:none}.work-copy h2{font-size:24px}.case-intro h1{font-size:30px}.gallery-flashback .screen-grid{grid-template-columns:1fr;gap:32px}.gallery-flashback .screen-frame{padding:22px}.gallery-flashback .screen-frame img{max-width:236px}.gallery-flashback figcaption h3{font-size:18px}.gallery-flashback figcaption>p:last-child{font-size:12px}.screen-label{font-size:10px!important}.case-nav{gap:20px}.entry-eyebrow{font-size:9px}}
 @media print{.case-nav,.screen-expand,.gallery-hint{display:none}.project-stage,.screen-frame{break-inside:avoid}.work-copy,.case-principles>div,.gallery-rag .screen-feature{display:block}.case-body>section{padding:24px 0}.gallery-flashback .screen-grid{grid-template-columns:repeat(2,1fr)}.work-caption,.screen-feature p{color:#444!important}}
+
+/* Keep the title in view above the first mobile project cover. */
+@media screen and (max-width: 700px) {
+  .work-intro { padding: 6px 0 18px }
+  .work-intro .section-label { margin-bottom: 12px }
+  .work-intro h1 { font-size: clamp(24px, 7.5vw, 36px) }
+  .work-intro .work-title-break { display: none }
+  .work-intro > p:last-child { margin-top: 12px }
+  .work-intro > p > span { display: none }
+  .work-entry { padding-top: 20px }
+  .work-copy { padding-top: 16px }
+}

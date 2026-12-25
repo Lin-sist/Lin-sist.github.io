@@ -4,7 +4,6 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { unescapeHTML } = require('hexo-util');
-const exceptions = new Set(require('./legacy-link-exceptions.json').links.map(([file, href]) => `${file}: ${href}`));
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(root, process.argv[2] || '.build/site');
 for (const script of ['check-editorial.cjs', 'check-reading.cjs', 'check-work.cjs', 'check-trail.cjs']) {
@@ -14,13 +13,13 @@ for (const script of ['check-editorial.cjs', 'check-reading.cjs', 'check-work.cj
 }
 const posts = JSON.parse(fs.readFileSync(path.join(output, 'linsist/search.json'), 'utf8')).posts;
 const home = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
+require('./check-discovery.cjs')(output, posts, home);
 assert(posts.length > 0);
 for (const post of posts) assert(fs.existsSync(path.join(output, decodeURI(post.path), 'index.html')), `Missing article: ${post.path}`);
 for (const post of posts.slice(0, 6)) assert(home.includes(unescapeHTML(post.title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')) || home.includes(post.title), `Latest article missing: ${post.title}`);
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 let links = 0;
 const failures = [];
-let existingReferences = 0;
 for (const file of walk(output)) {
   assert(!file.includes(`${path.sep}.obsidian${path.sep}`), 'Editor state leaked');
   if (!file.endsWith('.html')) continue;
@@ -37,12 +36,10 @@ for (const file of walk(output)) {
     if (!destination.startsWith(output + path.sep) && destination !== output) failures.push(`${file}: path escapes site ${href}`);
     else if (!fs.existsSync(destination) && !fs.existsSync(path.join(destination, 'index.html'))) {
       const reference = `${path.relative(output, file).split(path.sep).join('/')}: ${href}`;
-      if (exceptions.has(reference)) existingReferences++;
-      else failures.push(reference);
+      failures.push(reference);
     }
     links++;
   }
 }
 assert.equal(failures.length, 0, `Missing local links/assets:\n${failures.slice(0, 25).join('\n')}`);
 console.log(`Site: ${posts.length} searchable articles, latest entries, ${links} local references — PASS`);
-if (existingReferences) console.log(`Known legacy source-code references: ${existingReferences} (see tools/legacy-link-exceptions.json)`);

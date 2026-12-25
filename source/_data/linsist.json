@@ -1,5 +1,12 @@
 {
   "enabled": true,
+  "decks": {
+    "_posts/从 RAG 问答接口理解 JSON 反序列化与 Java DTO 设计.md": "沿着一次问答请求，看看省略字段、传入 null 和传入 0，分别会让后端做出什么判断。",
+    "_posts/Java 中 int 与 Integer 的区别：从一个 RAG 请求参数说起.md": "如果用户没填 topK，后端怎么知道他是想用默认值，还是想传 0？答案藏在 Java 的装箱和拆箱里。",
+    "_posts/Flashback-时间智能.md": "从一句话里词与词的关系说起，理解 Transformer 如何用注意力机制读懂上下文。",
+    "_posts/Flashback-Agent编排2.md": "模型提出工具调用后，谁来执行，结果又怎么交回模型？从一个最小循环读懂 Agent 编排。",
+    "_posts/Flashback-重温后端1.md": "从一个 REST 端点走进 Flashback 后端，梳理接口契约、业务状态，以及并发更新时的锁。"
+  },
   "featured_sources": [
     {"source":"_posts/RAG前端开发.md","summary":"从 Vue、Vite 到状态管理，梳理前端项目的整体结构。","group":"project","group_label":"项目实践"},
     {"source":"_posts/RAG前端开发Bug.md","summary":"记录项目启动与联调时遇到的问题，留下排查的过程。","group":"project","group_label":"项目实践"},

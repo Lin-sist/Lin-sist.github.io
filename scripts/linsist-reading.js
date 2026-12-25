@@ -1,9 +1,13 @@
 'use strict';
+const { orderedPosts, readingMinutes } = require('../tools/article-text.cjs');
 
 const { stripHTML, unescapeHTML, escapeHTML } = require('hexo-util');
 const editorial = require('../source/_data/editorial.json');
 const settings = require('../source/_data/reading.json');
 const home = require('../source/_data/linsist.json');
+const { projects } = require('../source/_data/works.json');
+const legacyLinks = require('../tools/legacy-link-exceptions.json').links;
+const published = require('../source/_data/published_dates.json').posts;
 let wrapped = false;
 const plain = html => unescapeHTML(stripHTML(String(html || ''))).replace(/\s+/g, ' ').trim();
 
@@ -13,7 +17,7 @@ hexo.extend.filter.register('before_generate', function () {
   if (!original) throw new Error('Linsist reading requires the Hexo post generator');
   this.extend.generator.register('post', async function (locals) {
     const routes = await original.call(this, locals);
-    const posts = locals.posts.sort('-date').toArray();
+    const posts = orderedPosts(locals.posts);
     for (const route of routes) {
       const post = route.data;
       if (!post || !route.layout || (settings.scope !== 'all' && !(settings.sources || []).includes(post.source))) continue;
@@ -30,6 +34,17 @@ hexo.extend.filter.register('before_generate', function () {
         const anchor = inner.match(/<a\b[^>]*class="[^"]*headerlink[^>]*>[\s\S]*?<\/a>/i)?.[0] || '';
         return `<h${level}${attributes}>${anchor}${escapeHTML(title)}</h${level}>`;
       });
+      // Repair only the six known relative references, preserving the source Markdown.
+      for (const [routePath, href, target] of legacyLinks) {
+        if (published[post.source]?.path !== routePath) continue;
+        const article = target && posts.find(item => item.source === target);
+        if (target && !article) throw Error('Missing legacy article: ' + target);
+        content = content.replace(/<a href="([^"]+)">([\s\S]*?)<\/a>/g, (link, url, label) => {
+          if (url !== href) return link;
+          if (article) return `<a href="${escapeHTML(this.config.root + encodeURI(article.path))}">${label}</a>`;
+          return `<span title="${escapeHTML(href)}">${label}</span>`;
+        });
+      }
       const headings = [];
       const pattern = /<h([2-4])\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/gi;
       for (const match of content.matchAll(pattern)) {
@@ -40,30 +55,30 @@ hexo.extend.filter.register('before_generate', function () {
         if (!target) throw new Error(`Editorial reading target missing: ${post.source} ${jump.prefix}`);
         return { label: jump.label, id: target.id };
       });
-      const text = plain(post.content);
-      const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
-      const words = (text.replace(/[\u3400-\u9fff]/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).length;
       const featured = home.featured_sources.find(item => item.source === post.source);
       const tags = post.tags.map(tag => tag.name);
+      const project = projects.find(item => item.articles.includes(post.source)) ||
+        projects.find(item => tags.some(tag => tag.toLowerCase() === item.slug));
       const candidates = edit ? edit.related.map(source => posts.find(item => item.source === source)).filter(Boolean) : posts.filter(item => item.source !== post.source);
       if (!edit) {
       candidates.sort((a, b) => {
-        const score = item => item.tags.filter(tag => tags.includes(tag.name)).length;
+          const score = item => (project?.articles.includes(item.source) ? 10 : 0) +
+            item.tags.filter(tag => tags.includes(tag.name)).length;
         return score(b) - score(a) || b.date.valueOf() - a.date.valueOf();
       });
       }
       post.linsistReading = {
-        content, headings, minutes: Math.max(1, Math.ceil(cjk / 400 + words / 200)),
-        summary: edit?.subtitle || Array.from(plain(post.description || featured?.summary || post.excerpt)).slice(0, 180).join(''),
+        content, headings, minutes: readingMinutes(post),
+        summary: edit?.subtitle || home.decks[post.source] || Array.from(plain(post.description || featured?.summary || post.excerpt)).slice(0, 180).join(''),
         editorial: edit ? { intro: edit.intro, kind: edit.kind, jumps } : null,
         category: featured?.group_label || post.categories.toArray()[0]?.name || '工程笔记',
         related: candidates.slice(0, 3).map(item => ({
           title: item.title, path: item.path, date: item.date.format('YYYY.MM.DD'),
-          summary: editorial[item.source]?.subtitle || home.featured_sources.find(record => record.source === item.source)?.summary || ''
+          summary: editorial[item.source]?.subtitle || home.decks[item.source] || home.featured_sources.find(record => record.source === item.source)?.summary || ''
         })),
-        project: tags.some(tag => /rag/i.test(tag)) ? {
-          name: 'RAG · 知识库问答', url: 'work/rag/',
-          description: '从文档上传、检索到流式回答，继续了解实现思路与工程取舍。'
+        project: project ? {
+          name: project.name, url: `work/${project.slug}/`,
+          description: project.description
         } : null
       };
       route.layout = ['linsist-reading'];

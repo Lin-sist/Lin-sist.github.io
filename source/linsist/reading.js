@@ -41,13 +41,61 @@
   if (body && $('.reading-toc')) {
   const toc = $('.reading-toc');
   const mobile = matchMedia('(max-width: 860px)');
-  function responsiveTools() { toc.open = !mobile.matches; closeMenu(); }
+  const focusButton = $('#focus-switch');
+  function keepPlace(change) {
+    // Anchor the first visible block when font size or column width changes.
+    const anchor = scrollY > 0 ? [...body.children].find(node => node.getBoundingClientRect().bottom > 112) : null;
+    const before = anchor?.getBoundingClientRect().top;
+    change();
+    if (anchor && before < innerHeight) {
+      scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: 'instant' });
+    }
+  }
+  function setFocusMode(enabled) {
+    keepPlace(() => document.body.classList.toggle('focus-reading', enabled));
+    focusButton.setAttribute('aria-pressed', String(enabled));
+    focusButton.querySelector('span').textContent = enabled ? '退出专注' : '专注阅读';
+  }
+  focusButton.hidden = false;
+  focusButton.addEventListener('click', () => setFocusMode(!document.body.classList.contains('focus-reading')));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.querySelector('dialog[open]') && document.body.classList.contains('focus-reading')) {
+      setFocusMode(false);
+      focusButton.focus({ preventScroll: true });
+    }
+  });
+  const panel = $('#reading-panel');
+  const openTools = $('#reading-open');
+  const sidebar = $('.reading-sidebar');
+  const layout = sidebar.parentElement;
+  // Move the same controls so the current heading, progress and size stay in sync.
+  function responsiveTools() {
+    if (mobile.matches && document.body.classList.contains('focus-reading')) setFocusMode(false);
+    if (panel.open) panel.close();
+    openTools.hidden = !mobile.matches;
+    (mobile.matches ? panel : layout).append(sidebar);
+    toc.open = true;
+    closeMenu();
+  }
+  openTools.addEventListener('click', () => {
+    closeMenu();
+    panel.showModal();
+    const nav = $('.toc-body nav');
+    const current = nav.querySelector('[aria-current="location"]');
+    nav.scrollTop = current ? current.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop - nav.clientHeight / 3 : 0;
+  });
+  $('#reading-close').addEventListener('click', () => panel.close());
+  panel.addEventListener('click', event => {
+    if (event.target.closest('a')) panel.close();
+    else if (event.target === panel && event.clientY < panel.getBoundingClientRect().top) panel.close();
+  });
   responsiveTools();
   mobile.addEventListener('change', responsiveTools);
   const tocLinks = [...document.querySelectorAll('.toc-body li a')];
   const headings = tocLinks.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
   const progress = $('#reading-progress');
   const percentage = $('#reading-percent');
+  const panelPercentage = $('#panel-percent');
   let scheduled = false;
   let active = -1;
   function updateReading() {
@@ -56,9 +104,17 @@
     const distance = Math.max(1, body.offsetHeight - innerHeight + 150);
     const fraction = Math.min(1, Math.max(0, (scrollY - start) / distance));
     progress.style.transform = `scaleX(${fraction})`;
-    percentage.textContent = `${Math.round(fraction * 100)}%`;
+    const label = `${Math.round(fraction * 100)}%`;
+    if (percentage.textContent !== label) {
+      percentage.textContent = label;
+      panelPercentage.textContent = '已读 ' + label;
+    }
     let next = -1;
-    headings.forEach((heading, index) => { if (heading && heading.getBoundingClientRect().top <= 155) next = index; });
+    for (let index = 0; index < headings.length; index++) {
+      if (!headings[index]) continue;
+      if (headings[index].getBoundingClientRect().top > 155) break;
+      next = index;
+    }
     if (next !== active) {
       tocLinks.forEach((link, index) => {
         if (index === next) link.setAttribute('aria-current', 'location');
@@ -89,11 +145,43 @@
     larger.disabled = size === 22;
     scheduleReading();
   }
-  function changeSize(delta) { size += delta; reflectSize(); storage.set('lin-reading-size', String(size)); announce(`正文字号已调整为 ${size}`); }
+  function changeSize(delta) {
+    size += delta;
+    keepPlace(reflectSize);
+    storage.set('lin-reading-size', String(size));
+    announce(`正文字号已调整为 ${size}`);
+  }
   smaller.addEventListener('click', () => changeSize(-1));
   larger.addEventListener('click', () => changeSize(1));
   $('.reading-tools').hidden = false;
   reflectSize();
+
+  // Render Obsidian callouts without changing the Markdown or nested inline markup.
+  body.querySelectorAll('blockquote > p:first-child').forEach(paragraph => {
+    const first = paragraph.firstChild;
+    if (first?.nodeType !== Node.TEXT_NODE || first.nextSibling?.nodeName !== 'BR') return;
+    const match = first.data.match(/^\[!(NOTE|总结|表达)\]\s*(.*)$/i);
+    if (!match) return;
+    const label = document.createElement('strong');
+    label.className = 'note-label';
+    label.textContent = match[2] || (match[1].toUpperCase() === 'NOTE' ? '提示' : match[1]);
+    paragraph.parentElement.classList.add('reading-note');
+    first.nextSibling.remove();
+    first.replaceWith(label);
+  });
+
+  // Leave images that are already links and non-local embeds alone.
+  body.querySelectorAll('img[src]').forEach(image => {
+    if (image.closest('a,button,picture') || new URL(image.src).origin !== location.origin) return;
+    const link = document.createElement('a');
+    link.className = 'screen-link article-image';
+    link.href = image.src;
+    link.dataset.screenLabel = image.alt || '正文插图';
+    link.setAttribute('aria-label', '放大查看' + link.dataset.screenLabel);
+    image.before(link);
+    link.append(image);
+  });
+  window.LinsistImages.bindViewer();
 
   // Tables and code scroll locally; the page itself stays within the viewport.
   body.querySelectorAll('table').forEach(table => {
@@ -119,6 +207,14 @@
     }
     setTimeout(() => { button.textContent = original; }, 1800);
   }
+  const wrapObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+      const holder = target.parentElement;
+      if (!holder.classList.contains('code-wrapped')) {
+        holder.querySelector('.wrap-code').hidden = target.scrollWidth <= target.clientWidth + 1;
+      }
+    }
+  });
   body.querySelectorAll('figure.highlight, pre').forEach(block => {
     if (block.tagName === 'PRE' && block.closest('figure.highlight')) return;
     const holder = block.tagName === 'PRE' ? document.createElement('figure') : block;
@@ -130,66 +226,31 @@
     const toolbar = document.createElement('div'); toolbar.className = 'code-toolbar';
     const label = document.createElement('span');
     const language = [...block.classList].find(name => name !== 'highlight') || block.querySelector('code')?.className.replace(/^language-/, '') || '代码';
-    label.textContent = language;
+    label.textContent = language === 'plaintext' ? '文本' : language;
+    const wrap = document.createElement('button');
+    wrap.type = 'button';
+    wrap.className = 'wrap-code';
+    wrap.hidden = true;
+    wrap.textContent = '自动换行';
+    wrap.setAttribute('aria-pressed', 'false');
+    wrap.addEventListener('click', () => {
+      const wrapped = holder.classList.toggle('code-wrapped');
+      wrap.setAttribute('aria-pressed', String(wrapped));
+      wrap.textContent = wrapped ? '取消换行' : '自动换行';
+      if (!wrapped) wrap.hidden = scroll.scrollWidth <= scroll.clientWidth + 1;
+    });
     const button = document.createElement('button'); button.type = 'button'; button.className = 'copy-code'; button.textContent = '复制代码'; button.setAttribute('aria-label', `复制 ${language} 代码`);
     button.addEventListener('click', () => {
       const code = scroll.querySelector('.code pre') || scroll.querySelector('pre') || scroll;
       copy(code.innerText.replace(/\n$/, ''), button, '复制代码');
     });
-    toolbar.append(label, button); holder.append(toolbar, scroll);
+    toolbar.append(label, wrap, button); holder.append(toolbar, scroll);
+    wrapObserver.observe(scroll);
   });
   const copyArticle = $('#copy-article-link'); copyArticle.hidden = false;
   copyArticle.addEventListener('click', () => copy($('link[rel="canonical"]').href, copyArticle, '复制文章链接 ↗'));
   scheduleReading();
   }
 
-  const dialog = $('#search-dialog');
-  const input = $('#search-input');
-  const results = $('#search-results');
-  const hint = $('.search-hint');
-  let records = null;
-  let loading = false;
-  let trigger = null;
-  function renderSearch() {
-    if (!records) return;
-    const query = input.value.trim().toLocaleLowerCase();
-    const matches = records.filter(post => [post.title, ...(post.aliases || []), ...(post.tags || []), ...(post.categories || [])].join(' ').toLocaleLowerCase().includes(query));
-    results.replaceChildren();
-    hint.textContent = matches.length ? `${matches.length} 篇文章 · 标题、标签与分类 · Esc 返回` : '没有找到相关文章，换个关键词试试。';
-    const base = new URL(document.documentElement.dataset.siteRoot, location.origin);
-    window.LinsistSearch.renderResults(results, matches, base);
-  }
-  async function openSearch() {
-    closeMenu(); trigger = document.activeElement;
-    if (!dialog.open) dialog.showModal();
-    input.focus();
-    if (records) { renderSearch(); return; }
-    if (loading) return;
-    loading = true; hint.textContent = '正在加载文章索引…';
-    try {
-      const response = await fetch(document.documentElement.dataset.searchIndex);
-      if (!response.ok) throw new Error('Search index unavailable');
-      const data = await response.json();
-      if (!Array.isArray(data.posts)) throw new Error('Invalid search index');
-      records = data.posts.filter(post => typeof post.title === 'string' && typeof post.path === 'string' && !post.path.startsWith('/') && !/^[a-z]+:/i.test(post.path) && !post.path.includes('\\'));
-      renderSearch();
-    } catch { hint.textContent = '文章索引暂不可用，请使用下方的文章归档，或重新打开搜索重试。'; }
-    finally { loading = false; }
-  }
-  $('.search-trigger').addEventListener('click', openSearch);
-  $('#search-close').addEventListener('click', () => dialog.close());
-  input.addEventListener('input', renderSearch);
-  dialog.addEventListener('close', () => trigger?.focus());
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog) dialog.close();
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      closeMenu();
-      if (dialog.open) { event.preventDefault(); dialog.close(); }
-    }
-    if ((event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) && !event.target.isContentEditable) {
-      event.preventDefault(); openSearch();
-    }
-  });
+  window.LinsistSearch.bindSearch(closeMenu);
 })();

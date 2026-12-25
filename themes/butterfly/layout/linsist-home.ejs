@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark" data-asset-base="<%= url_for('linsist/assets/') %>" data-search-index="<%= url_for('linsist/search.json') %>" data-site-root="<%= url_for('/') %>">
 <head>
+  <link rel="alternate" type="application/atom+xml" title="Lin说" href="<%= url_for('atom.xml') %>">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
@@ -9,14 +10,14 @@
   <meta name="theme-color" content="#0b1420">
   <title>Lin说 · 让思考留下轨迹</title>
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
-  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=writing-20261031">
+  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=desk-20261225">
   <link rel="stylesheet" href="<%= url_for('linsist/home-projects.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>">
-  <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=ambient-20261029">
+  <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('lin-theme')||'dark'}catch{}</script>
   <script src="<%= url_for('linsist/motion.js') %>"></script>
-  <script src="<%= url_for('linsist/overlays.js') %>?v=ambient-20261029" defer></script>
-  <script src="<%= url_for('linsist/app.js') %>?v=writing-20261031" defer></script>
+  <script src="<%= url_for('linsist/overlays.js') %>?v=desk-20261225" defer></script>
+  <script src="<%= url_for('linsist/app.js') %>?v=desk-20261225" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳转到正文</a>
@@ -73,11 +74,11 @@
 
       <section class="section writing-section" id="writing" aria-labelledby="writing-title">
         <div class="writing-header reveal"><div class="section-heading"><span class="section-label">文字与思考</span><h2 id="writing-title">沿途，记下这些。</h2><p>开发中的理解、踩过的坑，以及重新想明白的瞬间。</p></div><a class="text-link trail-launch" href="<%= url_for('archives/') %>" data-trail-entry><span class="trail-origin" aria-hidden="true"></span>沿时间轴阅读 <span aria-hidden="true">↗</span></a></div>
-        <div class="writing-toolbar reveal"><div class="filters" aria-label="筛选文章"><button type="button" data-filter="recent" aria-pressed="true">最近更新</button><button type="button" data-filter="featured" aria-pressed="false">精选文章</button><button type="button" data-filter="project" aria-pressed="false">项目实践</button><button type="button" data-filter="engineering" aria-pressed="false">工程笔记</button></div><span class="writing-year"><%= page.linsist.posts[0]?.year || '' %></span></div>
+        <div class="writing-toolbar reveal"><div class="filters" aria-label="筛选文章"><button type="button" data-filter="recent" aria-pressed="true">最近更新</button><button type="button" data-filter="featured" aria-pressed="false">精选文章</button><button type="button" data-filter="project" aria-pressed="false">项目实践</button><button type="button" data-filter="engineering" aria-pressed="false">工程笔记</button></div><span class="writing-count" aria-hidden="true"><%= page.linsist.posts.filter(item => item.recent).length %> 篇</span></div>
         <div id="article-list">
           <% page.linsist.posts.forEach(function(post) { %>
           <article class="article-row reveal" data-category="<%= post.group %>" data-recent="<%= post.recent %>" data-featured="<%= post.featured %>" data-search="<%= post.title %> <%= post.summary %>"<% if (!post.recent) { %> hidden<% } %>>
-            <time datetime="<%= post.date %>" title="<%= post.date %>"><%= post.date.replaceAll('-', '.') %></time>
+            <div class="post-stamp"><time datetime="<%= post.date %>"><%= post.date.replaceAll('-', '.') %></time><span>约 <%= post.minutes %> 分钟</span></div>
             <a href="<%= url_for(post.path) %>"><h3><%= post.title %></h3><p><%= post.summary %></p></a>
             <span class="article-topic"><%= post.groupLabel %></span><span class="article-arrow" aria-hidden="true">↗</span>
           </article>
@@ -87,10 +88,10 @@
       </section>
 
       <section class="contact section reveal" aria-labelledby="contact-title"><span class="section-label">保持联络</span><h2 id="contact-title">下一个想法，<br>也许从一次交流开始。</h2><a class="contact-link" href="mailto:linitsolong@gmail.com">给我写信 <span aria-hidden="true">↗</span></a><p>关于技术、作品，或任何值得认真聊聊的事。</p></section>
-      <footer><a class="wordmark" href="#home">Lin<span>说</span></a><p>记录思考，保持好奇。</p><div><a href="https://github.com/Lin-sist" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="<%= url_for('archives/') %>" target="_blank" rel="noopener noreferrer">文章归档 ↗</a><a href="#home">回到顶部 ↑</a></div></footer>
+      <footer><a class="wordmark" href="#home">Lin<span>说</span></a><p>记录思考，保持好奇。</p><div><a href="https://github.com/Lin-sist" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="<%= url_for('atom.xml') %>">订阅 Atom</a><a href="<%= url_for('archives/') %>" target="_blank" rel="noopener noreferrer">文章归档 ↗</a><a href="#home">回到顶部 ↑</a></div></footer>
     </div>
   </main>
 
-  <dialog id="search-dialog" aria-labelledby="search-title"><div class="search-heading"><h2 id="search-title">搜索文章</h2><button class="icon-button" id="search-close" aria-label="关闭搜索" type="button">×</button></div><label class="sr-only" for="search-input">文章标题或关键词</label><input id="search-input" type="search" placeholder="试试 RAG、调试、Vue…" autocomplete="off"><p class="search-hint">搜索全部文章的标题、标签与分类 · 按 Esc 关闭</p><div id="search-results" aria-live="polite"></div><a class="search-archive" href="<%= url_for('archives/') %>" target="_blank" rel="noopener noreferrer">浏览完整文章归档 ↗</a></dialog>
+  <dialog id="search-dialog" aria-labelledby="search-title"><div class="search-heading"><h2 id="search-title">搜索文章</h2><button class="icon-button" id="search-close" aria-label="关闭搜索" type="button">×</button></div><label class="sr-only" for="search-input">文章标题或关键词</label><input id="search-input" type="search" placeholder="试试 RAG、调试、Vue…" autocomplete="off"><p class="search-hint" role="status">搜索标题、标签、分类与正文</p><div id="search-results"></div><a class="search-archive" href="<%= url_for('archives/') %>" target="_blank" rel="noopener noreferrer">浏览完整文章归档 ↗</a></dialog>
 </body>
 </html>

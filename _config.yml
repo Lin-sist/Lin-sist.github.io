@@ -94,6 +94,7 @@ include:
 exclude:
 ignore:
   - '**/.obsidian/**'
+  - '**/source/WRITING.md'
   # Existing notes not present in the deployed article index. Leave their source untouched.
   - '**/_posts/151-反转字符串中的单词.md'
   - '**/_posts/206-反转链表.md'

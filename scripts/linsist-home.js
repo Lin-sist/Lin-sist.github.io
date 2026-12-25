@@ -4,6 +4,7 @@ const published = require('../source/_data/published_dates.json').posts;
 const homeConfig = require('../source/_data/linsist.json');
 const editorial = require('../source/_data/editorial.json');
 const workProjects = require('../source/_data/works.json').projects;
+const { articleText, previewText, orderedPosts, readingMinutes } = require('../tools/article-text.cjs');
 // Hexo 7 / Warehouse also reconstruct Moment values in the process timezone.
 // Align that timezone before source processing, including UTC CI environments.
 process.env.TZ = hexo.config.timezone || 'Asia/Shanghai';
@@ -35,27 +36,30 @@ hexo.extend.filter.register('before_generate', function () {
   if (!original) throw new Error('Linsist home requires the existing index generator');
   this.extend.generator.register('index', async function (locals) {
     const routes = await original.call(this, locals);
-    const posts = locals.posts.sort('-date').toArray();
-    const selected = homeConfig.featured_sources.map(item => {
-      const post = posts.find(post => post.source === item.source);
-      if (!post) throw new Error(`Featured post missing: ${item.source}`);
-      return { title: post.title, path: post.path, date: post.date.format('YYYY-MM-DD'),
-        shortDate: post.date.format('MM.DD'), year: post.date.format('YYYY'),
-        summary: editorial[item.source]?.subtitle || item.summary, group: item.group, groupLabel: item.group_label };
-    });
-    const recent = posts.slice(0, 6).map(post => {
-      const featured = selected.find(item => item.path === post.path);
-      const project = post.tags.toArray().some(tag => /rag|flashback|苍穹|黑马/i.test(tag.name));
-      return { title: post.title, path: post.path, date: post.date.format('YYYY-MM-DD'),
-        shortDate: post.date.format('MM.DD'), year: post.date.format('YYYY'),
-        summary: editorial[post.source]?.subtitle || post.description ||
-          require('hexo-util').stripHTML(post.excerpt || post.content || '').replace(/\s+/g, ' ').slice(0, 100),
-        group: featured?.group || (project ? 'project' : 'engineering'),
-        groupLabel: featured?.groupLabel || (project ? '项目实践' : '工程笔记'),
-        recent: true, featured: Boolean(featured) };
-    });
-    const articles = [...recent, ...selected.filter(post => !recent.some(item => item.path === post.path))
-      .map(post => ({ ...post, recent: false, featured: true }))];
+    const posts = orderedPosts(locals.posts);
+    const featured = new Map(homeConfig.featured_sources.map(item => [item.source, item]));
+    for (const source of featured.keys()) {
+      if (!posts.some(post => post.source === source)) throw new Error(`Featured post missing: ${source}`);
+    }
+    // Build independent shortlists. The newest six posts can all belong to one project.
+    const counts = { project: 0, engineering: 0 };
+    const articles = [];
+    for (const [index, post] of posts.entries()) {
+      const pick = featured.get(post.source);
+      const edit = editorial[post.source];
+      const project = workProjects.find(item => item.articles.includes(post.source));
+      const group = pick?.group || (project || edit?.kind?.startsWith('项目') ? 'project' : 'engineering');
+      const recent = index < 6;
+      const listed = (group === 'project' || !edit || /笔记|排错|复盘/.test(edit.kind)) && counts[group] < 6;
+      if (listed) counts[group]++;
+      if (!recent && !pick && !listed) continue;
+      articles.push({
+        title: post.title, path: post.path, date: post.date.format('YYYY-MM-DD'),
+        summary: edit?.subtitle || homeConfig.decks[post.source] || post.description || pick?.summary || previewText(post),
+        group: listed || pick ? group : '', groupLabel: group === 'project' ? (project?.short_name || '项目实践') : '工程笔记',
+        recent, featured: Boolean(pick), minutes: readingMinutes(post)
+      });
+    }
     const root = routes.find(route => route.path === '' || route.path === 'index.html');
     if (!root) throw new Error('Expected root index.html route was not generated');
     root.layout = ['linsist-home'];
@@ -68,12 +72,17 @@ hexo.extend.filter.register('before_generate', function () {
 
 // Search content is regenerated from the same published post models as the blog.
 hexo.extend.generator.register('linsist-search', function (locals) {
-  const posts = locals.posts.sort('-date').toArray().map(post => ({
+  const publishedPosts = orderedPosts(locals.posts);
+  const posts = publishedPosts.map(post => ({
     title: post.title, path: post.path, date: post.date.format('YYYY-MM-DD'),
     aliases: editorial[post.source]?.aliases || [post.source.replace(/^_posts\//, '').replace(/\.md$/, '')],
     tags: post.tags.map(tag => tag.name), categories: post.categories.map(category => category.name)
   }));
-  return { path: 'linsist/search.json', data: JSON.stringify({ posts }) };
+  const bodies = Object.fromEntries(publishedPosts.map(post => [post.path, articleText(post.content)]));
+  return [
+    { path: 'linsist/search.json', data: JSON.stringify({ posts }) },
+    { path: 'linsist/search-body.json', data: JSON.stringify(bodies) }
+  ];
 });
 
 // The published output is already rendered by Hexo; Pages serves it directly.

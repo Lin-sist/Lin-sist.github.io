@@ -12,7 +12,10 @@ let explicitPlay = false;
 let heroVisible = true;
 let playBlocked = false;
 let videoFailed = false;
-const videoAllowed = () => !userPaused && (!(reducedMotion.matches || narrowScreen.matches) || explicitPlay);
+const connection = navigator.connection;
+const conserveData = () => connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
+const videoAllowed = () => !userPaused && (explicitPlay || !(reducedMotion.matches || narrowScreen.matches || conserveData()));
+connection?.addEventListener?.('change', reconcileVideo);
 function reflectVideo() {
   const playing = !video.paused && !video.ended;
   videoToggle.querySelector('.play-symbol').textContent = playing ? 'Ⅱ' : '▷';
@@ -61,7 +64,6 @@ menuButton.addEventListener('click',()=>{
   menuButton.setAttribute('aria-label',opening?'关闭导航菜单':'打开导航菜单');
 });
 mobileNav.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();if($('#search-dialog').open){e.preventDefault();$('#search-dialog').close()}}});
 new IntersectionObserver(([entry])=>$('.site-header').classList.toggle('is-scrolled',!entry.isIntersecting),{rootMargin:'-90px 0px 0px 0px'}).observe($('.hero'));
 const navLinks=[...document.querySelectorAll('.desktop-nav a')];
 const sectionObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting)navLinks.forEach(a=>{if(a.hash==='#'+entry.target.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}},{rootMargin:'-20% 0px -50% 0px'});
@@ -71,62 +73,16 @@ function reflectTheme(){const light=document.documentElement.dataset.theme==='li
 $('.theme-toggle').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;storage.set('lin-theme',next);reflectTheme()});
 reflectTheme();
 
-// In-page article filters and local title / description search.
+// In-page article filters.
 const articles=[...document.querySelectorAll('.article-row')];
 document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>{
   const update=()=>{
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
   let count=0;
   articles.forEach(row=>{const filter=button.dataset.filter;row.hidden=filter==='recent'?row.dataset.recent!=='true':filter==='featured'?row.dataset.featured!=='true':row.dataset.category!==filter;if(!row.hidden)count++});
+  $('.writing-count').textContent=count+' 篇';
   $('#filter-status').textContent=`显示 ${count} 篇文章`;
   };
   if(window.LinsistMotion)window.LinsistMotion.updateList(articles,update);else update();
 }));
-const searchDialog=$('#search-dialog');
-let searchTrigger=null;
-let searchRecords=null;
-let searchLoading=null;
-async function loadSearchIndex(){
-  const indexUrl=document.documentElement.dataset.searchIndex;
-  if(!indexUrl||searchRecords||searchLoading)return searchLoading;
-  searchLoading=(async()=>{
-    try{
-      const response=await fetch(indexUrl);
-      if(!response.ok)throw Error('Search index unavailable');
-      const data=await response.json();
-      if(!Array.isArray(data.posts))throw Error('Invalid search index');
-      searchRecords=data.posts.filter(post=>typeof post.title==='string'&&typeof post.path==='string'&&!post.path.startsWith('/')&&!/^[a-z]+:/i.test(post.path));
-      renderSearch();
-    }catch{
-      $('.search-hint').textContent='全文章索引暂不可用，当前搜索精选文章。也可浏览文章归档。';
-    }finally{searchLoading=null}
-  })();
-  return searchLoading;
-}
-function renderSearch(){
-  const q=$('#search-input').value.trim().toLocaleLowerCase();
-  if(searchRecords){
-    const matches=searchRecords.filter(post=>[post.title,...(post.aliases||[]),...(post.tags||[]),...(post.categories||[])].join(' ').toLocaleLowerCase().includes(q));
-    const root=$('#search-results');root.replaceChildren();
-    if(!matches.length){$('.search-hint').textContent='0 篇文章 · Esc 返回';const empty=document.createElement('p');empty.className='search-empty';empty.textContent='没有找到相关文章，换个关键词试试。';root.append(empty);return}
-    const base=new URL(document.documentElement.dataset.siteRoot||'/',location.origin);
-    $('.search-hint').textContent=`${matches.length} 篇文章 · 标题、标签与分类 · Esc 返回`;
-    window.LinsistSearch.renderResults(root,matches,base);
-    return;
-  }
-  const matches=articles.filter(row=>(row.dataset.search+' '+row.innerText).toLocaleLowerCase().includes(q));
-  const root=$('#search-results');root.replaceChildren();
-  if(!matches.length){const empty=document.createElement('p');empty.className='search-empty';empty.textContent='没有找到相关文章，换个关键词试试。';root.append(empty);return}
-  matches.forEach(row=>{
-    const link=row.querySelector('a').cloneNode(true);root.append(link);
-  });
-}
-function openSearch(){if(!searchDialog.open){searchTrigger=document.activeElement;closeMenu();searchDialog.showModal();renderSearch();loadSearchIndex();$('#search-input').focus()}}
-$('.search-trigger').addEventListener('click',openSearch);
-$('#search-close').addEventListener('click',()=>searchDialog.close());
-$('#search-input').addEventListener('input',renderSearch);
-searchDialog.addEventListener('click',e=>{if(e.target===searchDialog)searchDialog.close()});
-searchDialog.addEventListener('close',()=>searchTrigger?.focus({preventScroll:true}));
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)&&!e.target.isContentEditable){e.preventDefault();openSearch()}});
-
-// Shared motion.js handles entries without hiding content before JavaScript runs.
+window.LinsistSearch.bindSearch(closeMenu);

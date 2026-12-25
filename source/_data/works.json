@@ -63,6 +63,8 @@
         "生产环境的稳定性、性能与真机体验仍待验证。"
       ],
       "articles": [
+        "_posts/从 RAG 问答接口理解 JSON 反序列化与 Java DTO 设计.md",
+        "_posts/Java 中 int 与 Integer 的区别：从一个 RAG 请求参数说起.md",
         "_posts/RAG前端开发.md",
         "_posts/RAG前端开发Bug.md",
         "_posts/Debug能力.md"
@@ -184,7 +186,11 @@
         "时间篇章、具体留存仪式与基于生命证据的温柔回望属于待验证方向。",
         "查看、导出与删除记录是产品规划的一部分，完整实现及真机、模型与部署效果仍待验证。"
       ],
-      "articles": [],
+      "articles": [
+        "_posts/Flashback-重温后端1.md",
+        "_posts/Flashback-Agent编排2.md",
+        "_posts/Flashback-时间智能.md"
+      ],
       "number": "02",
       "short_name": "时光回序",
       "image_width": 390,
