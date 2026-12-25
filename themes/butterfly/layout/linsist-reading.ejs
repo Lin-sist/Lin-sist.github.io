@@ -18,13 +18,13 @@
   <title><%= page.title %> · Lin说 / Linsist</title>
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
   <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=desk-20261225">
-  <link rel="stylesheet" href="<%= url_for('linsist/reading.css') %>?v=desk-20261225">
+  <link rel="stylesheet" href="<%= url_for('linsist/reading.css') %>?v=top-20261225">
   <link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225">
   <script>try{const t=localStorage.getItem('lin-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark';const s=Number(localStorage.getItem('lin-reading-size'));if(s>=16&&s<=22)document.documentElement.style.setProperty('--reading-size',s+'px')}catch{}</script>
   <script src="<%= url_for('linsist/motion.js') %>"></script>
   <script src="<%= url_for('linsist/overlays.js') %>?v=desk-20261225" defer></script>
-  <script src="<%= url_for('linsist/reading.js') %>?v=desk-20261225" defer></script>
+  <script src="<%= url_for('linsist/reading.js') %>?v=top-20261225" defer></script>
 </head>
 <body class="reading-page<%= reading.editorial ? ' has-editorial' : '' %>">
   <a class="skip-link" href="#article-container">跳转到正文</a>
@@ -79,6 +79,11 @@
     </div>
     <footer class="reading-footer"><a class="wordmark" href="<%= url_for('/') %>">Lin<span>说</span></a><p>记录思考，保持好奇。</p><div><a href="<%= url_for('archives/') %>">文章归档 ↗</a><a href="<%= url_for('work/') %>">查看作品 ↗</a></div></footer>
   </main>
+  <button id="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 4h14M12 20V8m-6 6 6-6 6 6"/>
+    </svg>
+  </button>
   <%- partial('_partial/linsist-image-dialog') %>
   <dialog id="search-dialog" aria-labelledby="search-title"><div class="search-heading"><h2 id="search-title">搜索文章</h2><button class="icon-button" id="search-close" aria-label="关闭搜索" type="button">×</button></div><label class="sr-only" for="search-input">文章标题或关键词</label><input id="search-input" type="search" placeholder="试试 RAG、调试、Vue…" autocomplete="off"><p class="search-hint" role="status">搜索标题、标签、分类与正文</p><div id="search-results"></div><a class="search-archive" href="<%= url_for('archives/') %>">浏览完整文章归档 ↗</a></dialog>
   <div id="reading-status" class="sr-only" role="status" aria-live="polite"></div>

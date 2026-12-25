@@ -94,12 +94,20 @@
   const tocLinks = [...document.querySelectorAll('.toc-body li a')];
   const headings = tocLinks.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
   const progress = $('#reading-progress');
+  const backToTop = $('#back-to-top');
+  backToTop.addEventListener('click', () => {
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    $('.reading-header .wordmark').focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  });
   const percentage = $('#reading-percent');
   const panelPercentage = $('#panel-percent');
   let scheduled = false;
   let active = -1;
   function updateReading() {
     scheduled = false;
+    const nearTop = scrollY < Math.min(480, innerHeight * .65);
+    if (backToTop.hidden !== nearTop) backToTop.hidden = nearTop;
     const start = body.getBoundingClientRect().top + scrollY - 110;
     const distance = Math.max(1, body.offsetHeight - innerHeight + 150);
     const fraction = Math.min(1, Math.max(0, (scrollY - start) / distance));
