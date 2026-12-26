@@ -220,3 +220,73 @@
 @media (hover: hover) and (pointer: fine) {
   .article-image:not(:hover,:focus-visible)::after { opacity: 0 }
 }
+
+/* Progress follows the article body, excluding related posts. */
+#reading-progress {
+  position: relative;
+  width: 0;
+  transform: none;
+  opacity: 1;
+  background: linear-gradient(90deg, var(--accent), var(--ice) 70%, var(--violet) 94%, var(--rose));
+}
+#reading-progress[hidden] { display:none }
+#reading-progress::after {
+  content: "✦";
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--core);
+  font: 15px/1 Georgia, serif;
+  text-shadow: 0 0 5px var(--rose), 0 0 12px var(--violet);
+}
+#reading-progress.at-end::after { right: 0 }
+@media (prefers-reduced-motion:no-preference) {
+  #reading-progress.finished::after { animation: arrival .8s ease-out }
+  @keyframes arrival { 45% { text-shadow:0 0 6px var(--core),0 0 16px var(--rose); transform:translateY(-50%) scale(1.35) } }
+}
+.toc-body nav { padding-left: 8px }
+.toc-body li a::before {
+  content:"";
+  position:absolute;
+  left:-18px;
+  top:15px;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--bg);
+  border:1px solid var(--faint);
+}
+.toc-body li a.passed::before { background:var(--accent); border-color:var(--accent) }
+.toc-body .toc-current-marker {
+  left:8px;
+  background:transparent;
+  width:1px;
+}
+.toc-body li a[aria-current=location]::before,
+.toc-body .toc-current-marker::before {
+  content:"✦";
+  left:-22px;
+  top:10px;
+  width:15px;
+  height:16px;
+  font:15px/16px Georgia,serif;
+  text-align:center;
+  color:var(--ice);
+  border:0;
+  background:transparent;
+  text-shadow:0 0 8px var(--violet);
+}
+.toc-body .toc-current-marker::before { left:-7px; top:calc(50% - 8px) }
+.signature {
+  width:100%;
+  text-align:center;
+  font: 21px/1.7 "Songti SC", SimSun, serif;
+  color:var(--fg);
+  letter-spacing:.1em;
+  margin:0 0 18px;
+}
+.signature::before { margin:0 auto 16px; width:78px }
+.signature small { display:block; font:12px/2 var(--font); color:var(--muted); letter-spacing:.08em }
+.article-end a { color:var(--accent); padding-block:8px }
+.reading-page .article-end button { margin-left:auto }

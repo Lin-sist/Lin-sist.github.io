@@ -30,6 +30,8 @@
   let firstY = 268;
   let mobile = false;
   let nodes = [];
+  let hovered = null;
+  let focused = null;
   let particles = [];
   let stars;
   let frame = 0;
@@ -40,8 +42,8 @@
   let frozenTime = 0;
   const activeAnimations = new Set();
   const seen = new WeakSet();
-  const rgb = () => root.dataset.theme === 'light' ? { bg: '#f4f2ec', ink: '96,86,65', gold: '145,100,36', star: '86,78,62' }
-    : { bg: '#0c0c0d', ink: '211,204,185', gold: '232,195,125', star: '225,223,214' };
+  const rgb = () => root.dataset.theme === 'light' ? { bg: '#f4f3ef', ice: '38,108,139', violet: '107,85,160', rose: '156,68,102', star: '71,91,128' }
+    : { bg: '#080f1c', ice: '137,223,255', violet: '206,186,255', rose: '255,210,220', star: '193,215,255' };
 
   function xAt(y) {
     if (mobile) return width * .105 + 11 * Math.sin((y - firstY) / 190 + .86);
@@ -57,7 +59,10 @@
     stars.height = Math.ceil(height);
     const sky = stars.getContext('2d');
     const colors = rgb();
-    sky.fillStyle = colors.bg;
+    const night = sky.createRadialGradient(width * .55, height * .35, 0, width * .55, height * .35, Math.max(width, height) * .74);
+    night.addColorStop(0, root.dataset.theme === 'light' ? '#e7eef5' : '#12233d');
+    night.addColorStop(1, colors.bg);
+    sky.fillStyle = night;
     sky.fillRect(0, 0, width, height);
     const count = Math.floor(width * height / 920);
     for (let i = 0; i < count; i++) {
@@ -161,6 +166,8 @@
     const dustOpacity = compact ? 0 : introDone ? 1 : ease((elapsed - 1120) / 650);
     if (!compact) {
       const top = scrollY;
+      const target = hovered ?? focused;
+      const litY = nodes[target]?.y;
       const bottom = top + height;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
@@ -172,11 +179,14 @@
         const p = particles[i];
         const flow = Math.sin(time * .65 + p.phase + p.y * .008) * .8;
         const edge = Math.max(.15, 1 - Math.abs(p.offset) / 55);
-        const nearHead = Math.max(0, 1 - (p.y - firstY) / 220);
+        const lit = litY == null ? 0 : Math.max(0, 1 - Math.abs(p.y - litY) / 128);
+        const tint = p.offset + 5 * Math.sin(p.y / 155);
+        const color = tint < -4 ? colors.ice : tint > 10 ? colors.rose : colors.violet;
         const alpha = dustOpacity * p.alpha * edge * (.9 + .1 * Math.sin(time * .8 + p.phase));
-        context.fillStyle = `rgba(${nearHead > .85 ? colors.gold : colors.ink},${alpha})`;
+        context.fillStyle = `rgba(${lit > .65 ? colors.rose : color},${Math.min(1, alpha * (1 + lit))})`;
         const cellX = Math.round((xAt(p.y) + p.offset + flow) / 3) * 3;
         context.fillText(p.glyph, cellX, Math.round(p.y - top));
+        if (lit && Math.abs(tint) < 4) context.fillRect(cellX, p.y - top, 1.4 * lit, 1.4 * lit);
       }
       if (elapsed < 1900 && !introDone) {
         const forming = ease((elapsed - 390) / 820);
@@ -192,7 +202,7 @@
           if (y === head.y) context.moveTo(x, y - top); else context.lineTo(x, y - top);
         }
         context.lineWidth = .8;
-        context.strokeStyle = `rgba(${colors.gold},${lineAlpha})`;
+        context.strokeStyle = `rgba(${colors.rose},${lineAlpha})`;
         context.stroke();
         guide.style.left = `${head.x}px`;
         guide.style.top = `${head.y - top}px`;
@@ -243,6 +253,14 @@
   root.classList.toggle('trail-compact', compact);
   root.dataset.trailPhase = introDone ? 'reading' : 'forming';
   mode.hidden = false;
+  entries.forEach((entry, index) => {
+    entry.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') { hovered = index; schedule(); }
+    });
+    entry.addEventListener('pointerleave', () => { hovered = null; schedule(); });
+    entry.addEventListener('focusin', () => { focused = index; schedule(); });
+    entry.addEventListener('focusout', () => { focused = null; schedule(); });
+  });
   pause.hidden = false;
   reflectControls();
   document.querySelector('meta[name="theme-color"]').content = rgb().bg;

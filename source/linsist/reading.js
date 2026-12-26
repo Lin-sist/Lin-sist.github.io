@@ -98,12 +98,19 @@
   const panelPercentage = $('#panel-percent');
   let scheduled = false;
   let active = -1;
+  let completed = false;
   function updateReading() {
     scheduled = false;
     const start = body.getBoundingClientRect().top + scrollY - 110;
     const distance = Math.max(1, body.offsetHeight - innerHeight + 150);
     const fraction = Math.min(1, Math.max(0, (scrollY - start) / distance));
-    progress.style.transform = `scaleX(${fraction})`;
+    progress.style.width = `${fraction * 100}%`;
+    progress.hidden = fraction === 0;
+    progress.classList.toggle('at-end', fraction === 1);
+    if (!completed && fraction === 1) {
+      completed = true;
+      progress.classList.add('finished');
+    }
     const label = `${Math.round(fraction * 100)}%`;
     if (percentage.textContent !== label) {
       percentage.textContent = label;
@@ -117,6 +124,7 @@
     }
     if (next !== active) {
       tocLinks.forEach((link, index) => {
+        link.classList.toggle('passed', index < next);
         if (index === next) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
       });

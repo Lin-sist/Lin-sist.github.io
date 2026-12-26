@@ -1,0 +1,44 @@
+/* Shared mark for chapter headings and the closing signature. */
+:root {
+  --ice: #89dfff;
+  --violet: #cebbff;
+  --rose: #ffc6dc;
+  --core: #fff2e9;
+  --tail: linear-gradient(90deg, transparent, var(--ice) 42%, var(--violet) 77%, var(--rose));
+}
+:root[data-theme=light] {
+  --ice: #287394;
+  --violet: #7460ad;
+  --rose: #a34869;
+  --core: #784573;
+}
+.article-comet, .trail-title h1::after, .signature::before {
+  content: "";
+  display: block;
+  width: 112px;
+  height: 14px;
+  margin-top: 12px;
+  background: var(--tail);
+  clip-path: polygon(0 84%, 89% 45%, 94% 0, 95% 36%, 100% 40%, 95% 55%, 94% 96%, 90% 56%);
+}
+.trail-title h1::after { margin: -4px 0 8px; width: 83px }
+.site-header .trail-origin, .article-end .trail-origin {
+  background: var(--ice);
+  box-shadow: 0 0 8px var(--violet);
+}
+@media print {
+  .article-comet { display:none }
+}
+
+/* Carry only the selected star across a normal document navigation. */
+@media (prefers-reduced-motion:no-preference) {
+  .article-comet,
+  .trail-ready:not(.trail-compact) .trail-page:has(.trail-entry:first-child a:focus) .trail-guide,
+  .trail-ready:not(.trail-compact) .trail-entry:not(:first-child):has(a:focus) .trail-node {
+    view-transition-name: article-comet;
+  }
+  ::view-transition-group(article-comet) {
+    animation-duration: 440ms;
+    animation-timing-function: var(--motion-ease);
+  }
+}
