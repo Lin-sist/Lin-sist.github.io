@@ -10,14 +10,14 @@
   <meta name="theme-color" content="#0b1420">
   <title>Lin说 · 让思考留下轨迹</title>
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
-  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=shared-top-1">
+  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=comet-1">
   <link rel="stylesheet" href="<%= url_for('linsist/home-projects.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('lin-theme')||'dark'}catch{}</script>
   <script src="<%= url_for('linsist/motion.js') %>?v=shared-top-1"></script>
   <script src="<%= url_for('linsist/overlays.js') %>?v=desk-20261225" defer></script>
-  <script src="<%= url_for('linsist/app.js') %>?v=desk-20261225" defer></script>
+  <script src="<%= url_for('linsist/app.js') %>?v=comet-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳转到正文</a>
@@ -42,10 +42,23 @@
       <div class="hero-content">
         <p class="hero-name">Linsist</p>
         <h1 id="hero-title">让思考，<br>留下轨迹<span>。</span></h1>
-        <p class="hero-description">在代码里构建，也在文字里记录。<br>关于 AI 应用、后端工程，和一路走来的好奇心。</p>
-        <div class="hero-links"><a class="primary-link" href="<%= url_for('work/') %>">探索我的作品 <span aria-hidden="true">↗</span></a><a class="quiet-link" href="#writing">读一些文字 <span aria-hidden="true">↗</span></a></div>
+        <svg class="thought-trail" viewBox="0 0 300 30" aria-hidden="true">
+          <defs>
+            <linearGradient id="tail">
+              <stop stop-color="#83dfff" stop-opacity="0"/>
+              <stop offset=".55" stop-color="#89dfff"/>
+              <stop offset=".85" stop-color="#cebaff"/>
+              <stop offset="1" stop-color="#ffd2dc"/>
+            </linearGradient>
+          </defs>
+          <path d="M0 26 Q150 26 275 8 Q154 28 0 26 M80 29 Q178 26 256 9 Q180 27 80 29" fill="url(#tail)"/>
+          <path d="M275 0 Q276 7 284 8 Q276 9 275 16 Q274 9 266 8 Q274 7 275 0" fill="#fff2e9"/>
+          <circle cx="294" cy="4" r="1" fill="#ffc4db"/>
+        </svg>
+        <p class="hero-description">写下做项目时遇到的问题，<br>也记下我是怎么一点点想明白的。</p>
+        <div class="hero-links"><a class="primary-link" href="#writing">读最近的文章 <span aria-hidden="true">↓</span></a><a class="quiet-link" href="<%= url_for('work/') %>">看看作品 <span aria-hidden="true">↗</span></a></div>
       </div>
-      <div class="hero-foot"><p>重要的是叶子在飘落时划出的轨迹。</p><div class="video-tools"><span id="video-status" role="status">天台与流星</span><button id="video-toggle" type="button" aria-label="播放背景视频"><span class="play-symbol" aria-hidden="true">▷</span><span class="video-label">播放</span></button></div></div>
+      <div class="hero-foot"><p>重要的是叶子<span>在飘落时划出的轨迹。</span></p><div class="video-tools"><span id="video-status" role="status">天台与彗星</span><button id="video-toggle" type="button" aria-label="播放背景视频"><span class="play-symbol" aria-hidden="true">▷</span><span class="video-label">播放</span></button></div></div>
     </section>
 
     <div class="content-wrap">

@@ -21,7 +21,7 @@ function reflectVideo() {
   videoToggle.querySelector('.play-symbol').textContent = playing ? 'Ⅱ' : '▷';
   videoToggle.querySelector('.video-label').textContent = playing ? '暂停' : '播放';
   videoToggle.setAttribute('aria-label', playing ? '暂停背景视频' : '播放背景视频');
-  $('#video-status').textContent = videoFailed ? '视频暂不可用 · 静态画面' : playBlocked ? '点击播放动态画面' : playing ? '天台与流星' : '静态画面';
+  $('#video-status').textContent = videoFailed ? '视频暂不可用 · 静态画面' : playBlocked ? '点击播放动态画面' : playing ? '天台与彗星' : '静态画面';
 }
 async function startVideo() {
   if (!videoAllowed() || !heroVisible || document.hidden || videoFailed) return;

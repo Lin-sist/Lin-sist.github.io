@@ -71,3 +71,62 @@ dialog{background:var(--dialog);color:var(--fg);padding:27px;border:1px solid va
   body:has(#back-to-top) main footer { padding-bottom: calc(72px + env(safe-area-inset-bottom)) }
 }
 @media print { #back-to-top { display: none } }
+
+/* 首页的彗尾随标题字号缩放，背景视频暂停时也保留。 */
+#home {
+  --title-size: clamp(52px, 5.5vw, 90px);
+
+}
+#home .hero-shade {
+  background: linear-gradient(90deg, #050f21ad, #0c183939 41%, transparent 68%),
+              linear-gradient(#05112729, transparent 48%, #09152942 74%, #091320e8);
+}
+.hero-name { display:flex; align-items:center; gap:14px; letter-spacing:.22em }
+.hero-name::after {
+  content:""; width:72px; height:1px;
+  background:linear-gradient(90deg,#afdffcaa,transparent);
+}
+#home h1 {
+  font: 400 var(--title-size)/1.32 "Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;
+  letter-spacing:.06em;
+  text-shadow:0 3px 24px #07152f66;
+}
+.thought-trail {
+  display:block;
+  width:3.9em;
+  font-size:var(--title-size);
+  margin:-.12em 0 0 .44em;
+  filter:drop-shadow(0 0 4px #93d9ff);
+}
+#home .hero-description { margin-top:16px; color:#e8eff9; letter-spacing:.06em }
+#home .primary-link {
+  background:linear-gradient(110deg,#f5faff,#d3e8fa);
+  border-radius:999px;
+  box-shadow:0 4px 20px #07163133;
+  align-items:center;
+}
+#home .primary-link:hover { background:#fff }
+#home .hero-foot { color:#dce6f2 }
+#home .hero-foot > p { text-wrap:balance; opacity:.9 }
+#article-list {
+  position:relative;
+  padding-left:20px;
+}
+#article-list::before {
+  content:""; position:absolute; inset:0 auto 0 5px; width:1px;
+  background:linear-gradient(transparent,var(--line) 38px,var(--line) 88%,transparent);
+}
+#article-list .article-row::before {
+  left:-17px; top:40px; opacity:.65; transform:none;
+  box-shadow:0 0 0 4px var(--bg);
+}
+#article-list .article-row:is(:hover,:focus-within)::before {
+  opacity:1; transform:rotate(45deg) scale(1.4); border-radius:1px;
+  box-shadow:0 0 9px var(--accent);
+}
+@media(max-width:700px) {
+  #home { --title-size:clamp(44px,12vw,62px) }
+  #home .hero-content { padding-top:clamp(112px,17svh,165px) }
+  #home .hero-foot > p span { display:block }
+  #article-list .article-row::before { top:32px }
+}
