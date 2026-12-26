@@ -10,12 +10,12 @@
   <meta name="theme-color" content="#0b1420">
   <title>Lin说 · 让思考留下轨迹</title>
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
-  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=desk-20261225">
+  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=shared-top-1">
   <link rel="stylesheet" href="<%= url_for('linsist/home-projects.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('lin-theme')||'dark'}catch{}</script>
-  <script src="<%= url_for('linsist/motion.js') %>"></script>
+  <script src="<%= url_for('linsist/motion.js') %>?v=shared-top-1"></script>
   <script src="<%= url_for('linsist/overlays.js') %>?v=desk-20261225" defer></script>
   <script src="<%= url_for('linsist/app.js') %>?v=desk-20261225" defer></script>
 </head>
@@ -91,6 +91,7 @@
       <footer><a class="wordmark" href="#home">Lin<span>说</span></a><p>记录思考，保持好奇。</p><div><a href="https://github.com/Lin-sist" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="<%= url_for('atom.xml') %>">订阅 Atom</a><a href="<%= url_for('archives/') %>" target="_blank" rel="noopener noreferrer">文章归档 ↗</a><a href="#home">回到顶部 ↑</a></div></footer>
     </div>
   </main>
+  <%- partial('_partial/linsist-back-to-top') %>
 
   <dialog id="search-dialog" aria-labelledby="search-title"><div class="search-heading"><h2 id="search-title">搜索文章</h2><button class="icon-button" id="search-close" aria-label="关闭搜索" type="button">×</button></div><label class="sr-only" for="search-input">文章标题或关键词</label><input id="search-input" type="search" placeholder="试试 RAG、调试、Vue…" autocomplete="off"><p class="search-hint" role="status">搜索标题、标签、分类与正文</p><div id="search-results"></div><a class="search-archive" href="<%= url_for('archives/') %>" target="_blank" rel="noopener noreferrer">浏览完整文章归档 ↗</a></dialog>
 </body>

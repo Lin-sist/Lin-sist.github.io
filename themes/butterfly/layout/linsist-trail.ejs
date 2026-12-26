@@ -7,9 +7,9 @@
   <title>文章轨迹 · Lin说</title><meta name="description" content="沿着时间，回看开发中的理解、踩过的坑，以及重新想明白的瞬间。">
   <link rel="canonical" href="<%= config.url + url_for('archives/') %>">
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
-  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=desk-20261225"><link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>"><link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225"><link rel="stylesheet" href="<%= url_for('linsist/trail.css') %>">
+  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=shared-top-1"><link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>"><link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225"><link rel="stylesheet" href="<%= url_for('linsist/trail.css') %>">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('lin-theme')==='light'?'light':'dark'}catch{}</script>
-  <script src="<%= url_for('linsist/motion.js') %>"></script><script src="<%= url_for('linsist/overlays.js') %>?v=desk-20261225" defer></script><script src="<%= url_for('linsist/reading.js') %>?v=desk-20261225" defer></script><script src="<%= url_for('linsist/trail.js') %>" defer></script>
+  <script src="<%= url_for('linsist/motion.js') %>?v=shared-top-1"></script><script src="<%= url_for('linsist/overlays.js') %>?v=desk-20261225" defer></script><script src="<%= url_for('linsist/reading.js') %>?v=desk-20261225" defer></script><script src="<%= url_for('linsist/trail.js') %>" defer></script>
 </head>
 <body class="trail-page">
   <a class="skip-link" href="#trail-list">跳转到文章轨迹</a>
@@ -40,6 +40,7 @@
     </ol></div>
     <footer class="trail-footer"><p>每一次回看，都有新的理解。</p><div><a href="<%= url_for('atom.xml') %>">订阅 Atom</a><a href="<%= root %>#writing">返回精选文章</a><a href="#main">回到起点 ↑</a></div><small>字符轨迹的灵感来自 <a href="https://koimsurai.com/en/thinking" target="_blank" rel="noopener noreferrer">Koimsurai</a></small></footer>
   </main>
+  <%- partial('_partial/linsist-back-to-top') %>
   <dialog id="search-dialog" aria-labelledby="search-title"><div class="search-heading"><h2 id="search-title">搜索文章</h2><button class="icon-button" id="search-close" aria-label="关闭搜索" type="button">×</button></div><label class="sr-only" for="search-input">文章标题或关键词</label><input id="search-input" type="search" placeholder="试试 RAG、调试、Vue…" autocomplete="off"><p class="search-hint" role="status">搜索标题、标签、分类与正文</p><div id="search-results"></div><a class="search-archive" href="<%= url_for('archives/') %>">浏览完整文章轨迹 ↗</a></dialog><div id="reading-status" class="sr-only" role="status" aria-live="polite"></div>
 </body>
 </html>

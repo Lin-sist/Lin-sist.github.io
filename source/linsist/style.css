@@ -48,3 +48,26 @@ dialog{background:var(--dialog);color:var(--fg);padding:27px;border:1px solid va
 .site-header:not(.is-scrolled) .desktop-nav a { color: #edf3f8 }
 .site-header:not(.is-scrolled) { background: linear-gradient(to bottom, rgb(5 13 25 / .38), transparent) }
 .hero-description { color: #e2e9ef }
+
+#back-to-top {
+  position: fixed;
+  right: clamp(16px, 2.5vw, 44px);
+  bottom: calc(clamp(20px, 4vh, 44px) + env(safe-area-inset-bottom));
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 4px 16px rgb(0 0 0 / .14);
+}
+#back-to-top:is(:hover, :focus-visible) { color: var(--bg); background: var(--accent) }
+@media (max-width: 1240px) {
+  #back-to-top { width: 44px; height: 44px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)) }
+  body:has(#back-to-top) main footer { padding-bottom: calc(72px + env(safe-area-inset-bottom)) }
+}
+@media print { #back-to-top { display: none } }

@@ -110,7 +110,26 @@
     try { sessionStorage.setItem('lin-trail-entry', JSON.stringify({ href: link.href, top: light.getBoundingClientRect().top, time: Date.now() })); } catch {}
   }, { capture: true });
 
+  function initBackToTop() {
+    const button = document.getElementById('back-to-top');
+    if (!button) return;
+    function update() {
+      const nearTop = scrollY < Math.min(480, innerHeight * .65);
+      if (button.hidden !== nearTop) button.hidden = nearTop;
+    }
+    button.addEventListener('click', () => {
+      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+      document.querySelector('.site-header .wordmark')?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: preference.matches ? 'instant' : 'smooth' });
+    });
+    addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    addEventListener('pageshow', update);
+    update();
+  }
+
   function init() {
+    initBackToTop();
     // Content is visible by default. Missing JS/WAAPI/IntersectionObserver remains readable.
     if ('IntersectionObserver' in window) {
       observer = new IntersectionObserver(entries => {
