@@ -43,7 +43,10 @@
   let lastTick = null;
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
   const sparks = [];
-  const travel = 108;
+  const travel = 96;
+  const margin = 112; // Covers lag, eddies and the glyph itself.
+  let luminosity;
+  let textBoundary;
   const smooth = value => { const n = clamp(value); return n * n * (3 - 2 * n); };
   const activeAnimations = new Set();
   const seen = new WeakSet();
@@ -88,7 +91,6 @@
   let momentum = 0;
   let scrollUntil = 0;
   let lightPosition = .5;
-  let lightDirection = 1;
   function updateScroll(dt, moving) {
     const delta = scrollY - previousTop;
     previousTop = scrollY;
@@ -107,24 +109,55 @@
     }
     // Smooth even a single large wheel notch or an abrupt reversal.
     momentum = mix(momentum, impulse, 1 - Math.exp(-dt / .042));
-    if (momentum) lightDirection = Math.sign(momentum);
+
     lightPosition = Math.max(.16, Math.min(.84, lightPosition + momentum * dt * 1.1));
     if (Math.abs(momentum) < .001) momentum = 0;
   }
 
-  // Pin the wave at article dates. Only the spans between them can bend.
-  function freedom(y) {
-    let lo = 0, hi = nodes.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (nodes[mid].y < y) lo = mid + 1; else hi = mid;
-    }
-    const distance = Math.min(y - (nodes[lo - 1]?.y ?? -Infinity), (nodes[lo]?.y ?? Infinity) - y);
-    return smooth(distance / 105);
+  // Sample in document space. Each month rekindles the tail, while
+  // individual posts form smaller knots of different sizes and brightness.
+  function makeProfile() {
+    luminosity = new Float32Array(Math.ceil(fieldHeight + Math.abs(firstY - fieldTop) + 2));
+    // A signed edge tells the renderer which side contains text. Fade out
+    // stray grains in the gutter, including on narrow mobile screens.
+    textBoundary = new Float32Array(luminosity.length);
+    let monthY = firstY;
+    nodes.forEach(({ y, edge, bottom }, i) => {
+      if (entries[i].id) monthY = y;
+      const next = nodes[i + 1]?.y ?? fieldTop + fieldHeight;
+      const radius = 38 + 40 * noise(i + 723);
+      const nextMonth = Boolean(entries[i + 1]?.id);
+      textBoundary.fill(edge, Math.max(0, Math.round(y - firstY - 18)), Math.ceil(bottom - firstY + 8));
+      for (let k = Math.round(y - firstY); k < Math.round(next - firstY); k++) {
+        const at = firstY + k;
+        const knot = Math.exp(-(((at - y) / radius) ** 2)) +
+          Math.exp(-(((next - at) / (38 + 40 * noise(i + 724))) ** 2));
+        const month = mix(Math.exp(-(at - monthY) / 255), 1, nextMonth ? smooth(1 - (next - at) / 115) : 0);
+        const mist = .5 + .28 * Math.sin(k / 86) + .22 * Math.cos(k / 33);
+        luminosity[k] = .22 + .29 * mist + .34 * knot + .38 * month + .72 * Math.exp(-k / 230);
+      }
+    });
   }
-  function wave(y, free) {
-    const ripple = Math.sin(y / 105 - time * .94) + .48 * Math.sin(y / 47 + time * .72);
-    return free * (mobile ? .33 : 1) * (4 * ripple + 18 * momentum * Math.sin(y / 95 - time * 2));
+
+  // A pair of travelling vortices in local coordinates. Different response
+  // times keep the loose grains moving through a sudden direction change.
+  function advect(p, base, step) {
+    if (!step) return;
+    if (time - p.seen > .25) {
+      p.lag = p.dx = p.dy = p.vx = p.vy = 0;
+    }
+    p.seen = time;
+    const response = 1 - Math.exp(-step / p.response);
+    p.lag += (impulse * p.drag - p.lag) * response;
+    const u = (p.offset + p.dx) / 25 + .6 * Math.sin(time * .57 + base / 90);
+    const v = (base + p.dy + p.lag) / 36 - time * .84;
+    const curlX = Math.sin(u) * Math.cos(v) + .48 * Math.sin(v * 1.7 + time);
+    const curlY = -Math.cos(u) * Math.sin(v);
+    const force = p.strength * (1 + .85 * Math.abs(p.lag) / p.drag);
+    p.vx += (force * curlX - p.dx * 1.6 - p.vx) * response;
+    p.vy += (force * curlY - p.dy * 1.3 - p.vy) * response;
+    p.dx = Math.max(-32, Math.min(32, p.dx + p.vx * step));
+    p.dy = Math.max(-28, Math.min(28, p.dy + p.vy * step));
   }
 
   function drawSky(colors) {
@@ -149,19 +182,29 @@
   }
   function makeParticles() {
     particles = [];
-    // A real character raster, rather than freely scattered point particles.
-    // Cells stay on shared scanlines like the reference's small ASCII strokes.
+    makeProfile();
+    // Keep origins sorted for viewport culling, but vary the number of
+    // grains at each origin. Dense pockets narrow into wisps as they fade.
     for (let y = firstY - travel; y < fieldTop + fieldHeight - 45; y += 3) {
       const row = Math.round((y - firstY) / 3);
-      const extent = mobile ? 7 : 10;
-      for (let j = -extent; j <= extent; j++) {
-        const seed = row * 31 + j + 9;
-        const sigma = mobile ? 3.1 : 4.5;
-        if (noise(seed + 40000) > .9 * Math.exp(-j * j / (2 * sigma * sigma))) continue;
-        const layer = Math.abs(j) <= 2 ? 0 : noise(seed + 4321) < .84 ? 1 : 2;
-        particles.push({ y, offset: j * 3, layer, speed: .07 + layer * .049 + noise(seed + 187) * .04,
-          phase: noise(seed + 67000) * Math.PI * 2, alpha: .7 + noise(seed + 87000) * .3,
-          glyph: ['.', '.', '.', '-', '-', '-', '-', ':', '+'][Math.floor(noise(seed + 70000) * 9)] });
+      const light = luminosity[Math.max(0, Math.round(y + travel / 2 - firstY))];
+      const count = Math.round((mobile ? .74 : 1) * (3 + 8 * light + noise(row) * 2));
+      for (let j = 0; j < count; j++) {
+        const seed = row * 41 + j + 4000;
+        const kind = noise(seed);
+        const layer = kind < .38 ? 0 : kind < .8 ? 1 : 2;
+        const side = noise(seed + 200) * 2 - 1;
+        const mass = noise(seed + 331);
+        particles.push({
+          y, layer, offset: side * (6 + 12 * layer), phase: noise(seed + 67000),
+          speed: .09 + .04 * layer + noise(seed + 187) * .08,
+          response: .035 + .07 * layer + mass * .13,
+          drag: 8 + 21 * layer + mass * 18,
+          strength: 9 + 12 * layer + mass * 8,
+          alpha: .54 + noise(seed + 87000) * .46,
+          glyph: ['.', '.', '.', '-', '-', ':', '+'][Math.floor(noise(seed + 70000) * 7)],
+          dx: 0, dy: 0, vx: 0, vy: 0, lag: 0, seen: time
+        });
       }
     }
   }
@@ -212,7 +255,7 @@
         const marker = entry.querySelector('.trail-node');
         marker.style.left = `${x - left - 3}px`;
         marker.style.right = 'auto';
-        nodes.push({ x, y, index });
+        nodes.push({ y, edge: side === 'left' ? -(left + cardWidth) : left, bottom: y - 10 + bodyHeight });
         y += Math.max(mobile ? 235 : 230, entry.offsetHeight + (mobile ? 65 : 60));
       });
       fieldHeight = y - fieldTop - (mobile ? 100 : 80);
@@ -280,33 +323,9 @@
     const energy = Math.abs(momentum);
     const lightY = top + lightPosition * height;
     const lightLength = 65 + 145 * energy;
-    // A short glint propagates over the same curve as the core particles.
-    if (energy > .025 && lightY > firstY && lightY < endY) {
-      const gradient = context.createLinearGradient(0, lightY - top, 0, lightY - top - lightDirection * lightLength);
-      gradient.addColorStop(0, `rgba(${colors.ice},.94)`);
-      gradient.addColorStop(.38, `rgba(${colors.violet},.58)`);
-      gradient.addColorStop(1, `rgba(${colors.rose},0)`);
-      context.globalAlpha = Math.sqrt(energy) * smooth((endY - lightY) / fadeLength);
-      context.strokeStyle = gradient;
-      context.lineWidth = 1.65;
-      context.beginPath();
-      for (let k = 0; k <= lightLength; k += 3) {
-        const y = lightY - k * lightDirection;
-        if (y < firstY || y > endY) break;
-        const x = xAt(y) + wave(y, freedom(y));
-        if (k === 0) {
-          context.fillStyle = `rgb(${colors.ice})`;
-          context.arc(x, y - top, 2.3, 0, 2 * Math.PI);
-          context.fill();
-          context.beginPath();
-          context.moveTo(x, y - top);
-        } else context.lineTo(x, y - top);
-      }
-      context.stroke();
-      context.globalAlpha = 1;
-    }
-    const start = particleIndex(top - travel - 76);
-    const end = particleIndex(top + height + 76);
+    // The moving highlight is made of the grains themselves.
+    const start = particleIndex(top - travel - margin);
+    const end = particleIndex(top + height + margin);
     const palette = [colors.ice, colors.violet, colors.rose].map(color => `rgb(${color})`);
     context.font = '7px Consolas, monospace';
     context.textAlign = 'center';
@@ -315,32 +334,33 @@
     // Sorted origins keep work proportional to the viewport even on long archives.
     for (let i = start; i < end; i++) {
       const p = particles[i];
-      const age = (p.phase / (2 * Math.PI) + time * p.speed) % 1;
+      const age = (p.phase + time * p.speed) % 1;
       const base = p.y + travel * age;
-      const lag = momentum * (p.layer === 0 ? 9 : p.layer === 1 ? 32 : 65);
-      const y = base + lag;
+      advect(p, base, moving ? dt : 0);
+      const y = base + p.lag + p.dy;
       const d = y - firstY;
       if (d < 0 || y > endY || y < top - 6 || y > top + height + 6) continue;
       const formed = introDone ? 1 : bend(d);
-      if (formed === 0) continue;
-      const fade = smooth((endY - y) / fadeLength);
-      const lit = litY == null ? 0 : Math.max(0, 1 - Math.abs(y - litY) / 128);
-      const spread = .9 + .18 * Math.sin(d / 74 - time * .7) + .11 * Math.sin(d / 31);
-      const escape = p.layer === 2 ? Math.sign(p.offset) * age * age * (mobile ? 10 : 28) : 0;
-      const offset = p.offset * spread + escape + Math.sin(time + p.phase + d / 42) * (1 + p.layer);
-      const free = freedom(y);
-      const drift = wave(y, free) + Math.sin(p.phase) * p.layer * energy * (mobile ? 1.5 : 5);
-      const x = (formed === 1 ? xAt(y - lag * free * .18) : wakeX(d)) + (offset + drift) * formed;
-      const glow = energy * smooth(1 - Math.abs(y - lightY) / lightLength);
+      if (!formed) continue;
+      const lit = litY == null ? 0 : smooth(1 - Math.abs(y - litY) / 120);
+      const glow = energy * smooth(1 - Math.abs(y - lightY + p.offset * 1.5) / lightLength);
+      const pulse = .5 + .5 * Math.sin(base / 54 - time * .94 + .8 * Math.sin(base / 95));
+      const light = luminosity[Math.round(d)];
+      const spread = 1.35 - .44 * Math.min(1, light) + .25 * pulse + .26 * energy;
+      const escape = p.layer === 2 ? Math.sign(p.offset) * age * age * 24 : 0;
+      const taper = .38 + .62 * smooth(d / 108);
+      const offset = (p.offset * spread + p.dx + escape) * (mobile ? .45 : 1) * taper;
+      const x = (formed === 1 ? xAt(y - .18 * p.lag) : wakeX(d)) + offset * formed;
+      const edge = textBoundary[Math.round(d)];
+      const clearance = edge ? smooth((Math.abs(edge) - x * Math.sign(edge) - 4) / 17) : 1;
       const life = smooth(age * 7) * smooth((1 - age) * 5);
-      const row = lit > .65 ? 2 : p.layer;
-      context.globalAlpha = Math.min(1, p.alpha * life * formed * fade * (1 + lit + glow) * (1 - p.layer * .18));
-      context.fillStyle = palette[row];
+      const fade = smooth((endY - y) / fadeLength);
+      const brightness = light * (.75 + .42 * pulse) + .58 * lit + .42 * glow;
+      const alpha = clearance * p.alpha * life * formed * fade * brightness * (1 - p.layer * .14);
+      if (alpha < .028) continue;
+      context.globalAlpha = Math.min(1, alpha);
+      context.fillStyle = palette[lit > .65 ? 2 : p.layer];
       context.fillText(p.glyph, x, y - top);
-      if (p.layer === 0 && (lit || glow)) {
-        const size = 1.5 * Math.max(lit, glow);
-        context.fillRect(x, y - top, size, size);
-      }
     }
     context.globalAlpha = 1;
     guide.style.left = `${headX}px`;
