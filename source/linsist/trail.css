@@ -45,3 +45,16 @@ html[data-theme=light]:has(.trail-page){--bg:#f4f3ef;--fg:#202e39;--muted:#495c7
 @media (prefers-reduced-motion:no-preference) {
   .trail-node { transition:box-shadow .25s ease }
 }
+.trail-ready[data-trail-phase=forming] .trail-node { opacity:0 }
+.trail-ready:not(.trail-compact) .trail-footer::before {
+  content:"✦";
+  display:block;
+  margin-bottom:16px;
+  color:var(--core);
+  font-size:16px;
+  text-shadow:0 0 9px var(--ice),0 0 20px var(--violet);
+}
+.trail-footer > p { letter-spacing:.12em }
+@media (prefers-reduced-motion:no-preference) {
+  .trail-ready .trail-node { transition:opacity .45s, box-shadow .25s ease }
+}

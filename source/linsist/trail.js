@@ -16,7 +16,7 @@
     set(key, value) { try { sessionStorage.setItem(key, value); } catch {} }
   };
   const clamp = n => Math.min(1, Math.max(0, n));
-  const ease = n => 1 - Math.pow(1 - clamp(n), 3);
+
   const mix = (a, b, n) => a + (b - a) * n;
   const noise = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const navigation = performance.getEntriesByType('navigation')[0];
@@ -38,8 +38,13 @@
   let lastFrame = -Infinity;
   let clockStart = performance.now();
   let hiddenAt = null;
-  let introDone = restoring || preference.matches || compact;
-  let frozenTime = 0;
+  let introDone = restoring || preference.matches || compact || paused;
+  let time = 0;
+  let lastTick = null;
+  const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
+  const sparks = [];
+  const travel = 108;
+  const smooth = value => { const n = clamp(value); return n * n * (3 - 2 * n); };
   const activeAnimations = new Set();
   const seen = new WeakSet();
   const rgb = () => root.dataset.theme === 'light' ? { bg: '#f4f3ef', ice: '38,108,139', violet: '107,85,160', rose: '156,68,102', star: '71,91,128' }
@@ -55,35 +60,60 @@
   }
   function makeStars() {
     stars = document.createElement('canvas');
-    stars.width = Math.ceil(width);
-    stars.height = Math.ceil(height);
+    stars.width = Math.ceil(width) + 48;
+    stars.height = Math.ceil(height) + 48;
     const sky = stars.getContext('2d');
     const colors = rgb();
     const night = sky.createRadialGradient(width * .55, height * .35, 0, width * .55, height * .35, Math.max(width, height) * .74);
     night.addColorStop(0, root.dataset.theme === 'light' ? '#e7eef5' : '#12233d');
     night.addColorStop(1, colors.bg);
     sky.fillStyle = night;
-    sky.fillRect(0, 0, width, height);
+    sky.fillRect(0, 0, stars.width, stars.height);
+    sparks.length = 0;
     const count = Math.floor(width * height / 920);
     for (let i = 0; i < count; i++) {
       const brightness = noise(i + 7);
       const size = brightness > .975 ? 1.65 : brightness > .75 ? 1 : .6;
       sky.fillStyle = `rgba(${colors.star},${.09 + brightness * brightness * .64})`;
-      sky.fillRect(noise(i + 8000) * width, noise(i + 16000) * height, size, size);
+      const x = noise(i + 8000) * stars.width;
+      const y = noise(i + 16000) * stars.height;
+      if (brightness > .88) sparks.push({ x, y, size, phase: noise(i + 64) * Math.PI * 2 });
+      else sky.fillRect(x, y, size, size);
     }
+  }
+  function drawSky(colors) {
+    // Overscan lets the distant stars drift without exposing a canvas edge.
+    const far = time * 2 * Math.PI / 140;
+    const near = time * 2 * Math.PI / 90;
+    context.drawImage(stars, -24 + Math.sin(far) * 16 + pointer.x * 2, -24 + Math.cos(far) * 9 + pointer.y * 2);
+    context.fillStyle = `rgb(${colors.star})`;
+    for (const star of sparks) {
+      const x = star.x - 24 + Math.sin(near) * 14 + pointer.x * 6;
+      const y = star.y - 24 + Math.cos(near) * 12 + pointer.y * 6;
+      const pulse = .5 + .5 * Math.sin(time * (.78 + star.phase * .09) + star.phase);
+      context.globalAlpha = .15 + .65 * pulse;
+      context.fillRect(x, y, star.size, star.size);
+      if (star.size > 1 && pulse > .85) {
+        context.globalAlpha = (pulse - .85) * 1.5;
+        context.fillRect(x - 2, y + .5, 6, .65);
+        context.fillRect(x + .5, y - 2, .65, 6);
+      }
+    }
+    context.globalAlpha = 1;
   }
   function makeParticles() {
     particles = [];
     // A real character raster, rather than freely scattered point particles.
     // Cells stay on shared scanlines like the reference's small ASCII strokes.
-    for (let y = firstY; y < fieldTop + fieldHeight - 45; y += 3) {
+    for (let y = firstY - travel; y < fieldTop + fieldHeight - 45; y += 3) {
       const row = Math.round((y - firstY) / 3);
       const extent = mobile ? 7 : 10;
       for (let j = -extent; j <= extent; j++) {
         const seed = row * 31 + j + 9;
         const sigma = mobile ? 3.1 : 4.5;
         if (noise(seed + 40000) > .9 * Math.exp(-j * j / (2 * sigma * sigma))) continue;
-        particles.push({ y, offset: j * 3,
+        const layer = Math.abs(j) <= 2 ? 0 : noise(seed + 4321) < .84 ? 1 : 2;
+        particles.push({ y, offset: j * 3, layer, speed: .07 + layer * .049 + noise(seed + 187) * .04,
           phase: noise(seed + 67000) * Math.PI * 2, alpha: .7 + noise(seed + 87000) * .3,
           glyph: ['.', '.', '.', '-', '-', '-', '-', ':', '+'][Math.floor(noise(seed + 70000) * 9)] });
       }
@@ -149,7 +179,7 @@
   function reveal(entry, delay = 0) {
     if (seen.has(entry)) return;
     seen.add(entry);
-    if (preference.matches || restoring || !entry.animate || document.hidden) return;
+    if (preference.matches || paused || compact || restoring || !entry.animate || document.hidden) return;
     const animation = entry.querySelector('.trail-entry-body').animate([
       { opacity: 0, filter: 'blur(3px)', transform: 'translateY(7px)' },
       { opacity: 1, filter: 'blur(0)', transform: 'translateY(0)' }
@@ -160,61 +190,80 @@
 
   function draw(now) {
     const colors = rgb();
-    context.drawImage(stars, 0, 0, width, height);
-    const elapsed = introDone ? 2100 : now - clockStart;
-    const time = preference.matches || paused ? frozenTime : now / 1000;
-    const dustOpacity = compact ? 0 : introDone ? 1 : ease((elapsed - 1120) / 650);
-    if (!compact) {
-      const top = scrollY;
-      const target = hovered ?? focused;
-      const litY = nodes[target]?.y;
-      const bottom = top + height;
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      // Binary search limits drawing to the visible span of the long page.
-      const start = particleIndex(top - 12);
-      const end = particleIndex(bottom + 12);
-      context.font = '7px Consolas, monospace';
-      for (let i = start; i < end; i++) {
-        const p = particles[i];
-        const flow = Math.sin(time * .65 + p.phase + p.y * .008) * .8;
-        const edge = Math.max(.15, 1 - Math.abs(p.offset) / 55);
-        const lit = litY == null ? 0 : Math.max(0, 1 - Math.abs(p.y - litY) / 128);
-        const tint = p.offset + 5 * Math.sin(p.y / 155);
-        const color = tint < -4 ? colors.ice : tint > 10 ? colors.rose : colors.violet;
-        const alpha = dustOpacity * p.alpha * edge * (.9 + .1 * Math.sin(time * .8 + p.phase));
-        context.fillStyle = `rgba(${lit > .65 ? colors.rose : color},${Math.min(1, alpha * (1 + lit))})`;
-        const cellX = Math.round((xAt(p.y) + p.offset + flow) / 3) * 3;
-        context.fillText(p.glyph, cellX, Math.round(p.y - top));
-        if (lit && Math.abs(tint) < 4) context.fillRect(cellX, p.y - top, 1.4 * lit, 1.4 * lit);
-      }
-      if (elapsed < 1900 && !introDone) {
-        const forming = ease((elapsed - 390) / 820);
-        const bending = ease((elapsed - 680) / 540);
-        const head = { x: mix(width * .5, xAt(firstY), forming), y: mix(height * .52, firstY, bending) };
-        const length = (height + 160) * ease((elapsed - 430) / 650);
-        const lineAlpha = (1 - ease((elapsed - 1350) / 550)) * .66;
-        context.beginPath();
-        for (let y = head.y; y < Math.min(head.y + length, fieldTop + fieldHeight); y += 3) {
-          const target = xAt(y);
-          const straight = head.x - (y - head.y) * .6;
-          const x = mix(straight, target, bending);
-          if (y === head.y) context.moveTo(x, y - top); else context.lineTo(x, y - top);
-        }
-        context.lineWidth = .8;
-        context.strokeStyle = `rgba(${colors.rose},${lineAlpha})`;
-        context.stroke();
-        guide.style.left = `${head.x}px`;
-        guide.style.top = `${head.y - top}px`;
-      } else {
-        guide.style.left = `${xAt(firstY)}px`;
-        guide.style.top = `${firstY - top}px`;
-      }
-      const headVisible = firstY - scrollY > -40 && firstY - scrollY < height + 40;
-      guide.style.visibility = headVisible ? 'visible' : 'hidden';
-      guide.style.opacity = `${preference.matches || paused ? 1 : .88 + .12 * Math.sin(time * 1.8)}`;
+    const moving = !preference.matches && !paused && !compact;
+    const dt = lastTick === null ? 0 : Math.min(.1, (now - lastTick) / 1000);
+    lastTick = moving ? now : null;
+    if (moving) {
+      time += dt;
+      pointer.x = mix(pointer.x, pointer.targetX, 1 - Math.exp(-dt * 4));
+      pointer.y = mix(pointer.y, pointer.targetY, 1 - Math.exp(-dt * 4));
     }
-    if (!introDone && elapsed >= 1950) {
+    drawSky(colors);
+    if (compact) return;
+    const top = scrollY;
+    const elapsed = introDone ? 2200 : now - clockStart;
+    const litY = nodes[hovered ?? focused]?.y;
+    const endY = fieldTop + fieldHeight - 35;
+    const fadeLength = Math.min(380, fieldHeight * .25);
+    const span = Math.max(320, height - firstY + 80);
+    const direction = mobile ? .55 : -.86;
+    const flight = smooth((elapsed - 300) / 620);
+    const headY = firstY + (1 - flight) * Math.max(80, height * .77 - firstY);
+    const headX = xAt(firstY) + direction * (headY - firstY);
+    // A travelling bend joins the straight wake to the curve. Both passes
+    // share the same wavefront, so the dust replaces the line from head to tail.
+    const bend = d => smooth((elapsed - 850 - 720 * d / span) / 340);
+    const wakeX = d => mix(headX + direction * d, xAt(firstY + d), bend(d));
+    if (!introDone && elapsed < 1950) {
+      const length = span * smooth((elapsed - 350) / 600);
+      const gradient = context.createLinearGradient(0, headY - top, 0, headY - top + Math.max(1, length));
+      gradient.addColorStop(0, `rgba(${colors.ice},.96)`);
+      gradient.addColorStop(.46, `rgba(${colors.violet},.62)`);
+      gradient.addColorStop(1, `rgba(${colors.rose},0)`);
+      context.strokeStyle = gradient;
+      context.lineWidth = 1.25;
+      context.beginPath();
+      for (let d = 0; d <= length; d += 3) {
+        const y = headY + d - top;
+        if (d === 0 || bend(d) >= 1) context.moveTo(wakeX(d), y);
+        else context.lineTo(wakeX(d), y);
+      }
+      context.stroke();
+    }
+    const start = particleIndex(top - travel - 12);
+    const end = particleIndex(top + height + 12);
+    context.font = '7px Consolas, monospace';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    // Each character travels a short distance, fading out before recycling.
+    // Sorted origins keep work proportional to the viewport even on long archives.
+    for (let i = start; i < end; i++) {
+      const p = particles[i];
+      const age = (p.phase / (2 * Math.PI) + time * p.speed) % 1;
+      const y = p.y + travel * age;
+      const d = y - firstY;
+      if (d < 0 || y > endY || y < top - 6 || y > top + height + 6) continue;
+      const formed = introDone ? 1 : bend(d);
+      if (formed === 0) continue;
+      const fade = smooth((endY - y) / fadeLength);
+      const lit = litY == null ? 0 : Math.max(0, 1 - Math.abs(y - litY) / 128);
+      const spread = .9 + .18 * Math.sin(d / 74 - time * .7) + .11 * Math.sin(d / 31);
+      const escape = p.layer === 2 ? Math.sign(p.offset) * age * age * (mobile ? 10 : 28) : 0;
+      const offset = p.offset * spread + escape + Math.sin(time + p.phase + d / 42) * (1 + p.layer);
+      const x = (formed === 1 ? xAt(y) : wakeX(d)) + offset * formed;
+      const life = smooth(age * 7) * smooth((1 - age) * 5);
+      const color = lit > .65 || p.layer === 2 ? colors.rose : p.layer === 1 ? colors.violet : colors.ice;
+      context.globalAlpha = Math.min(1, p.alpha * life * formed * fade * (1 + lit) * (1 - p.layer * .18));
+      context.fillStyle = `rgb(${color})`;
+      context.fillText(p.glyph, x, y - top);
+      if (lit && p.layer === 0) context.fillRect(x, y - top, 1.5 * lit, 1.5 * lit);
+    }
+    context.globalAlpha = 1;
+    guide.style.left = `${headX}px`;
+    guide.style.top = `${headY - top}px`;
+    guide.style.visibility = Math.abs(headY - top - height / 2) < height / 2 + 40 ? 'visible' : 'hidden';
+    guide.style.opacity = String(smooth(elapsed / 280) * (.92 + .08 * Math.sin(time * 1.8)));
+    if (!introDone && elapsed >= 2200) {
       introDone = true;
       root.dataset.trailPhase = 'reading';
     }
@@ -274,7 +323,7 @@
     const observer = new IntersectionObserver(changes => {
       changes.filter(change => change.isIntersecting).forEach(change => {
         const index = entries.indexOf(change.target);
-        const delay = introDone ? 0 : Math.max(0, clockStart + 1270 + Math.min(index, 3) * 80 - performance.now());
+        const delay = introDone ? 0 : Math.max(0, clockStart + 1490 + Math.min(index, 3) * 80 - performance.now());
         reveal(change.target, delay);
         observer.unobserve(change.target);
       });
@@ -296,7 +345,7 @@
   pause.addEventListener('click', () => {
     settle();
     paused = !paused;
-    frozenTime = performance.now() / 1000;
+    lastTick = null;
     store.set('lin-trail-paused', String(paused));
     reflectControls();
     if (frame) cancelAnimationFrame(frame);
@@ -314,6 +363,12 @@
     if (event.key === 'Escape') document.querySelector('.trail-dates').open = false;
   });
   addEventListener('scroll', () => { if (scrollY > 80 && !introDone) settle(); schedule(); }, { passive: true });
+  addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || mobile || preference.matches || paused || compact) return;
+    pointer.targetX = 2 * event.clientX / width - 1;
+    pointer.targetY = 2 * event.clientY / height - 1;
+  }, { passive: true });
+  root.addEventListener('pointerleave', () => { pointer.targetX = pointer.targetY = 0; });
   let resizing;
   addEventListener('resize', () => {
     clearTimeout(resizing);
@@ -336,7 +391,7 @@
   }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   preference.addEventListener('change', () => {
     settle();
-    frozenTime = 0;
+    lastTick = null;
     reflectControls();
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
