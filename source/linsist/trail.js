@@ -81,15 +81,61 @@
       else sky.fillRect(x, y, size, size);
     }
   }
+  // Integrate actual page displacement, including keyboard and touch scrolling.
+  // A bounded offset decays independently of frame rate after the last input.
+  let previousTop = scrollY;
+  let impulse = 0;
+  let momentum = 0;
+  let scrollUntil = 0;
+  let lightPosition = .5;
+  let lightDirection = 1;
+  function updateScroll(dt, moving) {
+    const delta = scrollY - previousTop;
+    previousTop = scrollY;
+    if (!moving || Math.abs(delta) > height || !introDone) {
+      impulse = momentum = 0;
+      scrollUntil = 0;
+      return;
+    }
+    impulse *= Math.exp(-dt / .135);
+    if (delta) {
+      if (Math.abs(momentum) < .025 && Math.abs(impulse) < .025) {
+        lightPosition = delta > 0 ? .34 : .66;
+      }
+      impulse = Math.max(-1, Math.min(1, impulse + delta / Math.min(320, height * .38)));
+      scrollUntil = performance.now() + 540;
+    }
+    // Smooth even a single large wheel notch or an abrupt reversal.
+    momentum = mix(momentum, impulse, 1 - Math.exp(-dt / .042));
+    if (momentum) lightDirection = Math.sign(momentum);
+    lightPosition = Math.max(.16, Math.min(.84, lightPosition + momentum * dt * 1.1));
+    if (Math.abs(momentum) < .001) momentum = 0;
+  }
+
+  // Pin the wave at article dates. Only the spans between them can bend.
+  function freedom(y) {
+    let lo = 0, hi = nodes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (nodes[mid].y < y) lo = mid + 1; else hi = mid;
+    }
+    const distance = Math.min(y - (nodes[lo - 1]?.y ?? -Infinity), (nodes[lo]?.y ?? Infinity) - y);
+    return smooth(distance / 105);
+  }
+  function wave(y, free) {
+    const ripple = Math.sin(y / 105 - time * .94) + .48 * Math.sin(y / 47 + time * .72);
+    return free * (mobile ? .33 : 1) * (4 * ripple + 18 * momentum * Math.sin(y / 95 - time * 2));
+  }
+
   function drawSky(colors) {
     // Overscan lets the distant stars drift without exposing a canvas edge.
     const far = time * 2 * Math.PI / 140;
     const near = time * 2 * Math.PI / 90;
-    context.drawImage(stars, -24 + Math.sin(far) * 16 + pointer.x * 2, -24 + Math.cos(far) * 9 + pointer.y * 2);
+    context.drawImage(stars, -24 + Math.sin(far) * 16 + pointer.x * 2, -24 + Math.cos(far) * 9 + pointer.y * 2 - momentum * 3);
     context.fillStyle = `rgb(${colors.star})`;
     for (const star of sparks) {
       const x = star.x - 24 + Math.sin(near) * 14 + pointer.x * 6;
-      const y = star.y - 24 + Math.cos(near) * 12 + pointer.y * 6;
+      const y = star.y - 24 + Math.cos(near) * 12 + pointer.y * 6 - momentum * 6;
       const pulse = .5 + .5 * Math.sin(time * (.78 + star.phase * .09) + star.phase);
       context.globalAlpha = .15 + .65 * pulse;
       context.fillRect(x, y, star.size, star.size);
@@ -198,6 +244,7 @@
       pointer.x = mix(pointer.x, pointer.targetX, 1 - Math.exp(-dt * 4));
       pointer.y = mix(pointer.y, pointer.targetY, 1 - Math.exp(-dt * 4));
     }
+    updateScroll(dt, moving);
     drawSky(colors);
     if (compact) return;
     const top = scrollY;
@@ -230,8 +277,37 @@
       }
       context.stroke();
     }
-    const start = particleIndex(top - travel - 12);
-    const end = particleIndex(top + height + 12);
+    const energy = Math.abs(momentum);
+    const lightY = top + lightPosition * height;
+    const lightLength = 65 + 145 * energy;
+    // A short glint propagates over the same curve as the core particles.
+    if (energy > .025 && lightY > firstY && lightY < endY) {
+      const gradient = context.createLinearGradient(0, lightY - top, 0, lightY - top - lightDirection * lightLength);
+      gradient.addColorStop(0, `rgba(${colors.ice},.94)`);
+      gradient.addColorStop(.38, `rgba(${colors.violet},.58)`);
+      gradient.addColorStop(1, `rgba(${colors.rose},0)`);
+      context.globalAlpha = Math.sqrt(energy) * smooth((endY - lightY) / fadeLength);
+      context.strokeStyle = gradient;
+      context.lineWidth = 1.65;
+      context.beginPath();
+      for (let k = 0; k <= lightLength; k += 3) {
+        const y = lightY - k * lightDirection;
+        if (y < firstY || y > endY) break;
+        const x = xAt(y) + wave(y, freedom(y));
+        if (k === 0) {
+          context.fillStyle = `rgb(${colors.ice})`;
+          context.arc(x, y - top, 2.3, 0, 2 * Math.PI);
+          context.fill();
+          context.beginPath();
+          context.moveTo(x, y - top);
+        } else context.lineTo(x, y - top);
+      }
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+    const start = particleIndex(top - travel - 76);
+    const end = particleIndex(top + height + 76);
+    const palette = [colors.ice, colors.violet, colors.rose].map(color => `rgb(${color})`);
     context.font = '7px Consolas, monospace';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
@@ -240,7 +316,9 @@
     for (let i = start; i < end; i++) {
       const p = particles[i];
       const age = (p.phase / (2 * Math.PI) + time * p.speed) % 1;
-      const y = p.y + travel * age;
+      const base = p.y + travel * age;
+      const lag = momentum * (p.layer === 0 ? 9 : p.layer === 1 ? 32 : 65);
+      const y = base + lag;
       const d = y - firstY;
       if (d < 0 || y > endY || y < top - 6 || y > top + height + 6) continue;
       const formed = introDone ? 1 : bend(d);
@@ -250,13 +328,19 @@
       const spread = .9 + .18 * Math.sin(d / 74 - time * .7) + .11 * Math.sin(d / 31);
       const escape = p.layer === 2 ? Math.sign(p.offset) * age * age * (mobile ? 10 : 28) : 0;
       const offset = p.offset * spread + escape + Math.sin(time + p.phase + d / 42) * (1 + p.layer);
-      const x = (formed === 1 ? xAt(y) : wakeX(d)) + offset * formed;
+      const free = freedom(y);
+      const drift = wave(y, free) + Math.sin(p.phase) * p.layer * energy * (mobile ? 1.5 : 5);
+      const x = (formed === 1 ? xAt(y - lag * free * .18) : wakeX(d)) + (offset + drift) * formed;
+      const glow = energy * smooth(1 - Math.abs(y - lightY) / lightLength);
       const life = smooth(age * 7) * smooth((1 - age) * 5);
-      const color = lit > .65 || p.layer === 2 ? colors.rose : p.layer === 1 ? colors.violet : colors.ice;
-      context.globalAlpha = Math.min(1, p.alpha * life * formed * fade * (1 + lit) * (1 - p.layer * .18));
-      context.fillStyle = `rgb(${color})`;
+      const row = lit > .65 ? 2 : p.layer;
+      context.globalAlpha = Math.min(1, p.alpha * life * formed * fade * (1 + lit + glow) * (1 - p.layer * .18));
+      context.fillStyle = palette[row];
       context.fillText(p.glyph, x, y - top);
-      if (lit && p.layer === 0) context.fillRect(x, y - top, 1.5 * lit, 1.5 * lit);
+      if (p.layer === 0 && (lit || glow)) {
+        const size = 1.5 * Math.max(lit, glow);
+        context.fillRect(x, y - top, size, size);
+      }
     }
     context.globalAlpha = 1;
     guide.style.left = `${headX}px`;
@@ -277,7 +361,7 @@
       if (preference.matches) settle();
       reflectControls();
     }
-    if (preference.matches || paused || compact || now - lastFrame >= 32) { draw(now); lastFrame = now; }
+    if (preference.matches || paused || compact || scrollY !== previousTop || now < scrollUntil || now - lastFrame >= 32) { draw(now); lastFrame = now; }
     if (!preference.matches && !paused && !compact) frame = requestAnimationFrame(tick);
   }
   function schedule() {
@@ -401,6 +485,8 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hiddenAt = performance.now();
+      impulse = momentum = 0;
+      lastTick = null;
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
     } else {
