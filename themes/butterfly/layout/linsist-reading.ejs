@@ -17,7 +17,7 @@
   <link rel="canonical" href="<%= page.permalink %>">
   <title><%= page.title %> · Lin说 / Linsist</title>
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
-  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=shared-top-1">
+  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=questions-1">
   <link rel="stylesheet" href="<%= url_for('linsist/reading.css') %>?v=comet-2">
   <link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225">
@@ -65,6 +65,15 @@
         <aside class="editorial-guide" aria-label="读前导览"><p class="editorial-label">读前导览</p><p><%= reading.editorial.intro %></p><% if (reading.editorial.jumps.length) { %><nav aria-label="建议阅读入口"><% reading.editorial.jumps.forEach(function(jump) { %><a href="#<%= encodeURIComponent(jump.id) %>"><%= jump.label %><span aria-hidden="true"> ↓</span></a><% }); %></nav><% } %></aside>
         <% } -%>
         <article id="article-container" class="post-content reading-content" tabindex="-1" aria-label="<%= page.title %>正文"><%- reading.content %></article>
+        <% if (reading.companion) { const { topic, next, article } = reading.companion; %>
+          <nav class="question-follow" aria-label="关联问题">
+            <a class="question-link" href="<%= url_for(article.path) %>">
+              <span><%= topic %> · <%= next ? '接着读' : '回到最初的问题' %> <small>约 <%= article.minutes %> 分钟</small></span>
+              <strong><%= article.question %></strong>
+              <small><%= article.title %></small>
+            </a>
+          </nav>
+        <% } %>
         <div class="article-end"><p class="signature">让思考留下轨迹。<small>Linsist · <%= page.date.format('YYYY.MM.DD') %></small></p><a href="<%= url_for('archives/') %>" data-trail-entry><span class="trail-origin" aria-hidden="true"></span>查看全部轨迹</a><button type="button" id="copy-article-link" hidden>复制文章链接 ↗</button></div>
         <% if (reading.project) { %><aside class="reading-project" aria-label="相关项目"><p class="section-label">从文字到实践</p><a href="<%= url_for(reading.project.url) %>"><strong><%= reading.project.name %></strong><span aria-hidden="true">↗</span></a><p><%= reading.project.description %></p></aside><% } -%>
         <% if (reading.related.length) { %><section class="related-reading" aria-labelledby="related-title"><p class="section-label">继续沿途的思考</p><h2 id="related-title">也许你还想读。</h2><div><% reading.related.forEach(function(post) { %><a class="related-row" href="<%= url_for(post.path) %>"><div><h3><%= post.title %></h3><% if (post.summary) { %><p><%= post.summary %></p><% } %><time><%= post.date %></time></div><span aria-hidden="true">↗</span></a><% }); %></div></section><% } -%>

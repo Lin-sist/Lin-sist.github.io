@@ -1,4 +1,5 @@
 'use strict';
+const questionPairs = require('../tools/question-pairs.cjs');
 const { orderedPosts, readingMinutes } = require('../tools/article-text.cjs');
 
 const { stripHTML, unescapeHTML, escapeHTML } = require('hexo-util');
@@ -18,6 +19,11 @@ hexo.extend.filter.register('before_generate', function () {
   this.extend.generator.register('post', async function (locals) {
     const routes = await original.call(this, locals);
     const posts = orderedPosts(locals.posts);
+    const companions = new Map();
+    for (const { topic, first, second } of questionPairs(posts)) {
+      companions.set(first.source, { topic, next: true, article: second });
+      companions.set(second.source, { topic, next: false, article: first });
+    }
     for (const route of routes) {
       const post = route.data;
       if (!post || !route.layout || (settings.scope !== 'all' && !(settings.sources || []).includes(post.source))) continue;
@@ -67,12 +73,14 @@ hexo.extend.filter.register('before_generate', function () {
         return score(b) - score(a) || b.date.valueOf() - a.date.valueOf();
       });
       }
+      const companion = companions.get(post.source);
       post.linsistReading = {
+        companion,
         content, headings, minutes: readingMinutes(post),
         summary: edit?.subtitle || home.decks[post.source] || Array.from(plain(post.description || featured?.summary || post.excerpt)).slice(0, 180).join(''),
         editorial: edit ? { intro: edit.intro, kind: edit.kind, jumps } : null,
         category: featured?.group_label || post.categories.toArray()[0]?.name || '工程笔记',
-        related: candidates.slice(0, 3).map(item => ({
+        related: candidates.filter(item => item.source !== companion?.article.source).slice(0, 3).map(item => ({
           title: item.title, path: item.path, date: item.date.format('YYYY.MM.DD'),
           summary: editorial[item.source]?.subtitle || home.decks[item.source] || home.featured_sources.find(record => record.source === item.source)?.summary || ''
         })),

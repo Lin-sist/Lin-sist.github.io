@@ -130,3 +130,50 @@ dialog{background:var(--dialog);color:var(--fg);padding:27px;border:1px solid va
   #home .hero-foot > p span { display:block }
   #article-list .article-row::before { top:32px }
 }
+
+/* Reading paths share the fine line and star of the article timeline. */
+.question-list {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:32px;
+  margin-top:32px;
+}
+.question-link {
+  position:relative;
+  display:grid;
+  align-content:start;
+  gap:8px;
+  padding:19px 24px 10px 0;
+  border-top:1px solid var(--line);
+}
+.question-link::before {
+  content:"✦";
+  position:absolute;
+  top:0;
+  transform:translateY(-50%);
+  padding-right:8px;
+  background:var(--bg);
+  color:var(--accent);
+  font-size:13px;
+}
+.question-link::after {
+  content:"↗";
+  position:absolute;
+  right:0;
+  top:18px;
+  color:var(--accent);
+}
+.question-link > span { color:var(--accent); font-size:13px }
+.question-link small { font-size:12px; color:var(--muted) }
+.question-link span small { margin-left:10px }
+.question-link strong { font-size:17px; font-weight:500; text-wrap:pretty }
+.question-link:is(:hover,:focus-visible) { border-color:var(--accent); color:var(--accent) }
+.question-follow { margin-top:48px }
+.question-follow strong { font-size:20px }
+@media(max-width:850px) {
+  .question-list { grid-template-columns:1fr; gap:12px; margin-top:24px }
+  .question-list .question-link { padding-block:12px 8px; gap:2px }
+  .question-list .question-link::after { top:12px }
+  .question-list strong { font-size:16px }
+}
+@media print { .question-list,.question-follow { display:none } }

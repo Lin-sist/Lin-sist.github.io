@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0b1420">
   <title>Lin说 · 让思考留下轨迹</title>
   <link rel="icon" href="<%= url_for('linsist/assets/favicon.svg') %>" type="image/svg+xml">
-  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=comet-1">
+  <link rel="stylesheet" href="<%= url_for('linsist/style.css') %>?v=questions-1">
   <link rel="stylesheet" href="<%= url_for('linsist/home-projects.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/motion.css') %>">
   <link rel="stylesheet" href="<%= url_for('linsist/overlays.css') %>?v=desk-20261225">
@@ -86,7 +86,15 @@
       </section>
 
       <section class="section writing-section" id="writing" aria-labelledby="writing-title">
-        <div class="writing-header reveal"><div class="section-heading"><span class="section-label">文字与思考</span><h2 id="writing-title">沿途，记下这些。</h2><p>开发中的理解、踩过的坑，以及重新想明白的瞬间。</p></div><a class="text-link trail-launch" href="<%= url_for('archives/') %>" data-trail-entry><span class="trail-origin" aria-hidden="true"></span>沿时间轴阅读 <span aria-hidden="true">↗</span></a></div>
+        <div class="writing-header reveal"><div class="section-heading"><span class="section-label">文字与思考</span><h2 id="writing-title">沿途，记下这些。</h2><p>第一次来，可以从一个问题读起。</p></div><a class="text-link trail-launch" href="<%= url_for('archives/') %>" data-trail-entry><span class="trail-origin" aria-hidden="true"></span>沿时间轴阅读 <span aria-hidden="true">↗</span></a></div>
+        <nav class="question-list reveal" aria-label="从问题开始读">
+          <% page.linsist.questions.forEach(function(pair) { %>
+            <a class="question-link" href="<%= url_for(pair.first.path) %>">
+              <span><%= pair.topic %> <small>首篇约 <%= pair.first.minutes %> 分钟</small></span>
+              <strong><%= pair.first.question %></strong>
+            </a>
+          <% }); %>
+        </nav>
         <div class="writing-toolbar reveal"><div class="filters" aria-label="筛选文章"><button type="button" data-filter="recent" aria-pressed="true">最近更新</button><button type="button" data-filter="featured" aria-pressed="false">精选文章</button><button type="button" data-filter="project" aria-pressed="false">项目实践</button><button type="button" data-filter="engineering" aria-pressed="false">工程笔记</button></div><span class="writing-count" aria-hidden="true"><%= page.linsist.posts.filter(item => item.recent).length %> 篇</span></div>
         <div id="article-list">
           <% page.linsist.posts.forEach(function(post) { %>

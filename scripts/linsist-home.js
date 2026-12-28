@@ -1,4 +1,5 @@
 'use strict';
+const questionPairs = require('../tools/question-pairs.cjs');
 
 const published = require('../source/_data/published_dates.json').posts;
 const homeConfig = require('../source/_data/linsist.json');
@@ -63,7 +64,7 @@ hexo.extend.filter.register('before_generate', function () {
     const root = routes.find(route => route.path === '' || route.path === 'index.html');
     if (!root) throw new Error('Expected root index.html route was not generated');
     root.layout = ['linsist-home'];
-    root.data = { ...root.data, linsist: { ...homeConfig, posts: articles,
+    root.data = { ...root.data, linsist: { ...homeConfig, posts: articles, questions: questionPairs(posts),
       projects: workProjects.map(project => ({ ...project, path: `work/${project.slug}/` })) } };
     return routes;
   });
